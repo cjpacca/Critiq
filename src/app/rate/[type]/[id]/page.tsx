@@ -117,7 +117,7 @@ export default async function RatePage({ params }: { params: Promise<{ type: str
         <div className="w-full md:w-2/3 xl:w-3/4">
           <header className="mb-8">
             <h2 className="text-4xl font-extrabold text-white mb-2">Valoración Personal</h2>
-            <p className="text-neutral-400 text-lg">Asigna una puntuación granular para calcular la nota final sobre 1000.</p>
+            <p className="text-neutral-400 text-lg">Asigna una puntuación granular para calcular la nota final sobre {type === 'game' ? 1500 : 1000}.</p>
           </header>
           
           {type === 'tv' && (

@@ -21,7 +21,7 @@ const TV_CATEGORIES = [
   { id: "personajes", label: "Personajes", max: 150 },
   { id: "impacto", label: "Impacto", max: 100 },
   { id: "diversion", label: "Diversión", max: 150 },
-  { id: "trama", label: "Trama", max: 100 },
+  { id: "consistencia", label: "Consistencia", max: 100 },
   { id: "historia", label: "Historia", max: 100 },
   { id: "final", label: "Final", max: 75 },
   { id: "ritmo", label: "Ritmo", max: 75 },
@@ -51,21 +51,24 @@ const BOOK_CATEGORIES = [
 
 
 const GAME_CATEGORIES = [
-  { id: "jugabilidad", label: "Jugabilidad", max: 100 },
+  { id: "jugabilidad", label: "Jugabilidad", max: 125 },
   { id: "adiccion", label: "Adicción", max: 100 },
-  { id: "disenoNiveles", label: "Diseño Niveles", max: 75 },
+  { id: "disenoNiveles", label: "Diseño Niveles", max: 100 },
   { id: "arte", label: "Arte visual", max: 75 },
+  { id: "graficos", label: "Gráficos", max: 75 },
   { id: "historia", label: "Historia", max: 75 },
   { id: "inmersion", label: "Inmersión", max: 75 },
-  { id: "sonido", label: "Sonido/OST", max: 75 },
+  { id: "sonido", label: "Efectos de sonido", max: 75 },
+  { id: "musica", label: "Música", max: 100 },
   { id: "impacto", label: "Impacto", max: 75 },
-  { id: "dificultad", label: "Dificultad", max: 50 },
+  { id: "gustoPersonal", label: "Gusto personal", max: 150 },
+  { id: "dificultad", label: "Dificultad", max: 75 },
   { id: "rejugabilidad", label: "Rejugabilidad", max: 50 },
-  { id: "rendimiento", label: "Rendimiento", max: 50 },
+  { id: "rendimiento", label: "Rendimiento", max: 75 },
   { id: "personajes", label: "Personajes", max: 50 },
-  { id: "detalle", label: "Detalle", max: 50 },
-  { id: "mecanicas", label: "Mecánicas", max: 50 },
-  { id: "ia", label: "IA", max: 50 },
+  { id: "detalle", label: "Detalle y pulido", max: 75 },
+  { id: "mecanicas", label: "Mecánicas", max: 75 },
+  { id: "ia", label: "IA", max: 75 },
 ];
 
 export function RatingForm({ type, mediaId, mediaData, initialData }: { type: 'movie'|'tv'|'track'|'book'|'game', mediaId: string, mediaData: any, initialData?: any }) {
@@ -218,7 +221,7 @@ export function RatingForm({ type, mediaId, mediaData, initialData }: { type: 'm
           <span className="text-6xl font-black text-transparent bg-clip-text bg-gradient-to-r from-white to-neutral-400">
             {totalScore}
           </span>
-          <span className="text-2xl text-neutral-500 font-bold">/1000</span>
+          <span className="text-2xl text-neutral-500 font-bold">/{type === 'game' ? 1500 : 1000}</span>
         </div>
       </div>
 

@@ -18,7 +18,7 @@ const SCORE_COLORS = [
 
 function getColorForScore(score: number | undefined) {
   if (score === undefined || score === null) return 'rgba(255, 255, 255, 0.03)';
-  const normalized = score / 100; // Maps 0-1000 to 0-10
+  const normalized = score / 150; // Maps 0-1500 to 0-10
   const lower = Math.floor(normalized);
   const upper = Math.ceil(normalized);
   if (lower >= 10) return `rgb(${SCORE_COLORS[10].join(',')})`;
@@ -38,8 +38,8 @@ export function GameScatterPlot({ games }: { games: any[] }) {
       id: g.id,
       title: g.game.title,
       poster: g.game.posterUrl,
-      // Dificultad is out of 50. Let's map it to 0-100 for easier reading.
-      difficulty: (g.dificultad || 0) * 2, 
+      // Dificultad is out of 75. Let's map it to 0-100 for easier reading.
+      difficulty: ((g.dificultad || 0) / 75) * 100,
       score: g.totalScore || 0,
       playtime: g.playtimeHours || 0,
     })).filter(g => g.difficulty > 0 || g.score > 0);
@@ -108,7 +108,7 @@ export function GameScatterPlot({ games }: { games: any[] }) {
               type="number" 
               dataKey="score" 
               name="Puntuación" 
-              domain={[0, 1000]} 
+              domain={[0, 1500]}
               stroke="rgba(255,255,255,0.3)"
               tick={{ fill: 'rgba(255,255,255,0.4)', fontSize: 10, fontWeight: 'bold' }}
               axisLine={false}
@@ -118,7 +118,7 @@ export function GameScatterPlot({ games }: { games: any[] }) {
             <Tooltip content={<CustomTooltip />} cursor={{ strokeDasharray: '3 3', stroke: 'rgba(34,197,94,0.3)' }} />
             
             <ReferenceLine x={50} stroke="rgba(255,255,255,0.1)" strokeDasharray="3 3" />
-            <ReferenceLine y={500} stroke="rgba(255,255,255,0.1)" strokeDasharray="3 3" />
+            <ReferenceLine y={750} stroke="rgba(255,255,255,0.1)" strokeDasharray="3 3" />
 
             <Scatter data={chartData} animationDuration={1500}>
               {chartData.map((entry, index) => (

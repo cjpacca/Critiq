@@ -24,7 +24,7 @@ if [ ! -d "node_modules" ]; then
     npm install
 fi
 
-if [ ! -f "critiq.db" ]; then
+if [ ! -f "prisma/critiq.db" ]; then
     echo "[2/3] Preparando base de datos local..."
     npx prisma db push
 fi

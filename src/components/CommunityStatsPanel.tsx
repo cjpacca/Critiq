@@ -18,7 +18,7 @@ export function CommunityStatsPanel({ stats, type }: { stats: any, type: string 
       <div className="grid grid-cols-2 gap-4 mb-4">
         <div className="bg-white/5 p-4 rounded-xl border border-white/5">
           <p className="text-neutral-500 text-xs font-bold uppercase mb-1">Nota Promedio</p>
-          <p className="text-2xl font-black text-white">{base._avg?.totalScore?.toFixed(0) || 0} <span className="text-sm text-neutral-500">/1000</span></p>
+          <p className="text-2xl font-black text-white">{base._avg?.totalScore?.toFixed(0) || 0} <span className="text-sm text-neutral-500">/{type === 'game' ? 1500 : 1000}</span></p>
           <p className="text-xs text-neutral-400 mt-1">De {base._count?.id || 0} valoraciones</p>
         </div>
         

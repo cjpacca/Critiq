@@ -18,6 +18,7 @@ export interface VitrinaCategory {
   color: { text: string; border: string; bg: string };
   items: VitrinaItem[];
   imageClass?: string;
+  maxScore?: number;
 }
 
 export function VitrinaDorada({ categories }: { categories: VitrinaCategory[] }) {
@@ -67,7 +68,7 @@ export function VitrinaDorada({ categories }: { categories: VitrinaCategory[] })
                         <h4 className="font-black text-white mt-3 text-lg leading-tight line-clamp-2">{top1.title}</h4>
                         <div className="flex items-baseline gap-1 mt-1">
                           <span className="text-yellow-400 font-black text-xl">{top1.score}</span>
-                          <span className="text-[10px] text-neutral-500 font-bold uppercase">/ 1000</span>
+                          <span className="text-[10px] text-neutral-500 font-bold uppercase">/ {cat.maxScore || 1000}</span>
                         </div>
                       </Link>
                     )}

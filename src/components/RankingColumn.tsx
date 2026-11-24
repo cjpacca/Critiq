@@ -56,7 +56,7 @@ export function RankingColumn({ title, icon: Icon, color, items, imageClass = "w
                   {item.subtitle && <p className="text-xs text-neutral-400 mb-2 truncate">{item.subtitle}</p>}
                   <div className="flex items-baseline gap-1 mt-1">
                     <span className={`text-2xl font-black ${color.text} drop-shadow-[0_0_8px_rgba(255,255,255,0.1)] leading-none tracking-tighter`}>{item.score}</span>
-                    <span className="text-[10px] text-neutral-500 font-bold uppercase tracking-widest">/ 1000</span>
+                    <span className="text-[10px] text-neutral-500 font-bold uppercase tracking-widest">/ {typeKey === 'games' ? 1500 : 1000}</span>
                   </div>
                 </div>
               </div>

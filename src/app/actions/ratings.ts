@@ -195,10 +195,13 @@ export async function saveRating(type: 'movie' | 'tv' | 'track' | 'book' | 'game
         adiccion: scores.adiccion || 0,
         disenoNiveles: scores.disenoNiveles || 0,
         arteEstetica: scores.arte || 0,
+        graficos: scores.graficos || 0,
         historia: scores.historia || 0,
         inmersion: scores.inmersion || 0,
         sonido: scores.sonido || 0,
+        musica: scores.musica || 0,
         impacto: scores.impacto || 0,
+        gustoPersonal: scores.gustoPersonal || 0,
         dificultad: scores.dificultad || 0,
         rejugabilidad: scores.rejugabilidad || 0,
         rendimiento: scores.rendimiento || 0,
@@ -411,7 +414,14 @@ export async function getUserRating(type: 'movie' | 'tv' | 'track' | 'book' | 'g
   if (type === 'game') {
     const media = await prisma.game.findUnique({ where: { rawgId: mediaId } });
     if (!media) return null;
-    return prisma.gameRating.findFirst({ where: { userId: user.id, gameId: media.id } });
+    const rating = await prisma.gameRating.findFirst({ where: { userId: user.id, gameId: media.id } });
+    if (!rating) return null;
+
+    return {
+      ...rating,
+      arte: rating.arteEstetica,
+      personajes: rating.conexionPersonajes,
+    };
   }
   if (type === 'book') {
     const media = await prisma.book.findUnique({ where: { googleId: mediaId } });

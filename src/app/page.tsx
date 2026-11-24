@@ -105,7 +105,7 @@ export default async function Home() {
           <div className="bg-black/40 p-5 rounded-2xl border border-white/5">
             <p className="text-neutral-400 text-sm font-bold uppercase mb-1 tracking-wider">Horas de Juego</p>
             <p className="text-3xl font-black text-green-400">{gameStats._sum.playtimeHours?.toFixed(1) || 0} <span className="text-lg text-neutral-500">h</span></p>
-            <p className="text-xs text-neutral-500 mt-2">Promedio: {gameStats._avg.totalScore?.toFixed(0) || 0}/1000 pts</p>
+            <p className="text-xs text-neutral-500 mt-2">Promedio: {gameStats._avg.totalScore?.toFixed(0) || 0}/1500 pts</p>
           </div>
           <div className="bg-black/40 p-5 rounded-2xl border border-white/5">
             <p className="text-neutral-400 text-sm font-bold uppercase mb-1 tracking-wider">Páginas Leídas</p>
@@ -188,6 +188,7 @@ export default async function Home() {
             title: 'Top Juegos',
             icon: Gamepad2,
             color: mediaColors.games,
+            maxScore: 1500,
             imageClass: "w-20 h-28 aspect-[3/4] rounded-lg",
             items: topGames.map(g => ({
               id: g.game.rawgId,

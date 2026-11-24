@@ -20,7 +20,7 @@ if not exist "node_modules" (
 )
 
 :: Initialize DB if not present
-if not exist "critiq.db" (
+if not exist "prisma\critiq.db" (
     echo [2/3] Preparando base de datos local...
     call npx prisma db push
 )

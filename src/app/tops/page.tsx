@@ -4,9 +4,10 @@ import { TopsClient } from "./TopsClient";
 const prisma = new PrismaClient();
 export const revalidate = 0;
 
-export default async function TopsPage({ searchParams }: { searchParams: { tab?: string } }) {
-    // Note: searchParams is an async promise in Next.js 15, but we are on Next 14 here, though in some setups it requires await. We'll handle tab in client component gracefully.
-    
+export default async function TopsPage({ searchParams }: { searchParams: Promise<{ tab?: string }> }) {
+    // En Next.js 15+ searchParams es una promesa.
+    const { tab } = await searchParams;
+
     const [movies, series, games, books, music] = await Promise.all([
         prisma.movieRating.findMany({ orderBy: { totalScore: 'desc' }, include: { movie: true } }),
         prisma.seriesRating.findMany({ orderBy: { totalScore: 'desc' }, include: { series: true } }),
@@ -18,7 +19,7 @@ export default async function TopsPage({ searchParams }: { searchParams: { tab?:
     return (
       <div className="animate-in fade-in duration-700 max-w-6xl mx-auto mt-4">
         <TopsClient 
-            initialTab={searchParams.tab || 'movies'} 
+            initialTab={tab || 'movies'} 
             movies={movies} 
             series={series} 
             games={games} 

@@ -41,3 +41,15 @@ yarn-error.log*
 next-env.d.ts
 critiq.db
 critiq.db-journal
+critiq.db.bak-*
+
+# desktop and distribution
+/dist/
+/release/
+
+# scripts and temporary files
+*.py
+test_*.js
+repomix-output.xml
+*.log
+

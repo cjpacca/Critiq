@@ -113,7 +113,7 @@ model SeriesRating {
   personajes   Int      // Max 150
   impacto      Int      // Max 100
   diversion    Int      // Max 150
-  trama        Int      // Max 100
+  consistencia Int      // Max 100
   historia     Int      // Max 100
   final        Int      // Max 75
   ritmo        Int      // Max 75
@@ -266,21 +266,24 @@ model GameRating {
   userId             String
   gameId             String
   
-  jugabilidad        Int      // Max 100
+  jugabilidad        Int      // Max 125
   adiccion           Int      // Max 100
-  disenoNiveles      Int      // Max 75
+  disenoNiveles      Int      // Max 100
   arteEstetica       Int      // Max 75
+  graficos           Int      @default(0) // Max 75
   historia           Int      // Max 75
   inmersion          Int      // Max 75
   sonido             Int      // Max 75
+  musica             Int      @default(0) // Max 100
   impacto            Int      // Max 75
-  dificultad         Int      // Max 50
+  gustoPersonal      Int      @default(0) // Max 150
+  dificultad         Int      // Max 75
   rejugabilidad      Int      // Max 50
-  rendimiento        Int      // Max 50
+  rendimiento        Int      // Max 75
   conexionPersonajes Int      // Max 50
-  detalle            Int      // Max 50
-  mecanicas          Int      // Max 50
-  ia                 Int      // Max 50
+  detalle            Int      // Max 75
+  mecanicas          Int      // Max 75
+  ia                 Int      // Max 75
   
   totalScore         Int      
 

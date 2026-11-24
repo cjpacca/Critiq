@@ -10,11 +10,11 @@ export function TopsClient({ initialTab, movies, series, games, books, music }: 
   const [activeTab, setActiveTab] = useState(initialTab);
 
   const tabs = [
-    { id: 'movies', label: 'Películas', icon: Film, color: 'text-purple-400', bg: 'bg-purple-500/20', border: 'border-purple-500', data: movies, type: 'movie', imgObj: 'movie' },
-    { id: 'series', label: 'Series', icon: Tv, color: 'text-blue-400', bg: 'bg-blue-500/20', border: 'border-blue-500', data: series, type: 'tv', imgObj: 'series' },
-    { id: 'games', label: 'Videojuegos', icon: Gamepad2, color: 'text-green-400', bg: 'bg-green-500/20', border: 'border-green-500', data: games, type: 'game', imgObj: 'game' },
-    { id: 'books', label: 'Libros', icon: BookOpen, color: 'text-orange-400', bg: 'bg-orange-500/20', border: 'border-orange-500', data: books, type: 'book', imgObj: 'book' },
-    { id: 'music', label: 'Música', icon: Music, color: 'text-yellow-400', bg: 'bg-yellow-500/20', border: 'border-yellow-500', data: music, type: 'track', imgObj: 'music' },
+    { id: 'movies', label: 'Películas', icon: Film, color: 'text-purple-400', bg: 'bg-purple-500/20', border: 'border-purple-500', data: movies, type: 'movie', idField: 'tmdbId', imgObj: 'movie' },
+    { id: 'series', label: 'Series', icon: Tv, color: 'text-blue-400', bg: 'bg-blue-500/20', border: 'border-blue-500', data: series, type: 'tv', idField: 'tmdbId', imgObj: 'series' },
+    { id: 'games', label: 'Videojuegos', icon: Gamepad2, color: 'text-green-400', bg: 'bg-green-500/20', border: 'border-green-500', data: games, type: 'game', idField: 'rawgId', imgObj: 'game' },
+    { id: 'books', label: 'Libros', icon: BookOpen, color: 'text-orange-400', bg: 'bg-orange-500/20', border: 'border-orange-500', data: books, type: 'book', idField: 'googleId', imgObj: 'book' },
+    { id: 'music', label: 'Música', icon: Music, color: 'text-yellow-400', bg: 'bg-yellow-500/20', border: 'border-yellow-500', data: music, type: 'track', idField: 'spotifyId', imgObj: 'music' },
   ];
 
   const currentTab = tabs.find(t => t.id === activeTab) || tabs[0];
@@ -66,6 +66,11 @@ export function TopsClient({ initialTab, movies, series, games, books, music }: 
         ) : (
           items.map((item: any, index: number) => {
             const mediaData = item[currentTab.imgObj];
+            // Las rutas /rate/[type]/[id] esperan el ID externo de la API,
+            // no el UUID interno que Prisma usa como clave primaria.
+            const mediaId = mediaData[currentTab.idField];
+            // Un álbum se valora como álbum, aunque aparezca en la pestaña de música.
+            const ratingType = currentTab.id === 'music' && mediaData.type === 'album' ? 'album' : currentTab.type;
             const title = mediaData.title;
             const subtitle = mediaData.artist || mediaData.author || mediaData.director;
             const poster = mediaData.posterUrl ? (mediaData.posterUrl.startsWith('/') ? `https://image.tmdb.org/t/p/w300${mediaData.posterUrl}` : mediaData.posterUrl) : '';
@@ -78,7 +83,7 @@ export function TopsClient({ initialTab, movies, series, games, books, music }: 
 
             return (
               <Link 
-                href={`/rate/${currentTab.type}/${mediaData.id}`} 
+                href={`/rate/${ratingType}/${mediaId}`} 
                 key={item.id}
                 className="flex items-center gap-4 p-4 glass-card hover:bg-white/10 hover:scale-[1.01] transition-all group"
               >
@@ -102,7 +107,7 @@ export function TopsClient({ initialTab, movies, series, games, books, music }: 
                 <div className="flex flex-col items-end justify-center pr-4">
                   <div className="flex items-baseline gap-1">
                     <span className={`text-4xl font-black ${currentTab.color} drop-shadow-md tracking-tighter`}>{item.totalScore}</span>
-                    <span className="text-xs text-neutral-500 font-bold uppercase tracking-widest">/ 1000</span>
+                    <span className="text-xs text-neutral-500 font-bold uppercase tracking-widest">/ {currentTab.type === 'game' ? 1500 : 1000}</span>
                   </div>
                 </div>
               </Link>
