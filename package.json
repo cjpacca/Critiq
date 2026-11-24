@@ -1,5 +1,5 @@
 {
-  "name": "webapp",
+  "name": "critiq",
   "version": "0.1.0",
   "description": "Critiq - Tu universo de valoraciones",
   "author": "Carlos",
@@ -35,8 +35,7 @@
     "eslint-config-next": "16.3.4",
     "prisma": "^5.22.0",
     "tailwindcss": "^4",
-    "typescript": "^5",
-    "wait-on": "^9.1.0"
+    "typescript": "^5"
   },
   "main": "main.js",
   "build": {
@@ -45,7 +44,7 @@
     "directories": {
       "output": "release"
     },
-    "asar": true,
+    "asar": false,
     "files": [
       "main.js",
       "package.json",
@@ -63,12 +62,14 @@
         "AppImage"
       ],
       "category": "Utility",
+      "executableName": "critiq",
       "icon": "public/icon.png"
     },
     "win": {
       "target": [
         "nsis"
       ],
+      "executableName": "Critiq",
       "icon": "public/icon.png"
     },
     "nsis": {

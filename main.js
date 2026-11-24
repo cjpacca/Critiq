@@ -3,21 +3,28 @@ const { spawn } = require('child_process');
 const fs = require('fs');
 const path = require('path');
 const net = require('net');
-const waitOn = require('wait-on');
+const http = require('http');
 
-let mainWindow;
-let nextProcess;
+// En Linux (Ubuntu 24.04+ con AppArmor o entornos sin namespace unprivileged),
+// no-sandbox asegura que el binario inicie con doble clic sin fallos silenciosos.
+if (process.platform === 'linux') {
+  app.commandLine.appendSwitch('no-sandbox');
+}
+
+let mainWindow = null;
+let serverProcess = null;
 let appUrl = 'http://127.0.0.1:3000';
 
 function log(message) {
   const line = `[${new Date().toISOString()}] ${message}`;
   console.log(line);
   try {
-    const logFile = path.join(app.getPath('userData'), 'critiq.log');
-    fs.mkdirSync(path.dirname(logFile), { recursive: true });
+    const userData = app.getPath('userData');
+    fs.mkdirSync(userData, { recursive: true });
+    const logFile = path.join(userData, 'critiq.log');
     fs.appendFileSync(logFile, line + '\n');
   } catch {
-    // Si no se puede escribir el log, queda en consola.
+    // Si no se puede escribir a disco, queda en consola.
   }
 }
 
@@ -38,6 +45,30 @@ function getAvailablePort(preferredPort = 3000) {
   });
 }
 
+function waitForServer(url, timeoutMs = 45000) {
+  const startTime = Date.now();
+  return new Promise((resolve, reject) => {
+    function ping() {
+      const req = http.get(url, (res) => {
+        // Cualquier respuesta HTTP significa que el servidor está escuchando
+        res.resume();
+        resolve();
+      });
+      req.on('error', () => {
+        if (Date.now() - startTime > timeoutMs) {
+          reject(new Error(`Tiempo de espera agotado conectando con ${url}`));
+        } else {
+          setTimeout(ping, 350);
+        }
+      });
+      req.setTimeout(2000, () => {
+        req.destroy();
+      });
+    }
+    ping();
+  });
+}
+
 function ensureDatabase() {
   const userData = app.getPath('userData');
   const userDbPath = path.join(userData, 'critiq.db');
@@ -47,7 +78,8 @@ function ensureDatabase() {
     log(`Inicializando base de datos en: ${userDbPath}`);
     const candidateTemplates = [
       path.join(process.resourcesPath || '', 'template.db'),
-      path.join(process.resourcesPath || '', 'prisma', 'critiq.db'),
+      path.join(process.resourcesPath || '', 'app', 'prisma', 'critiq.db'),
+      path.join(app.getAppPath(), 'prisma', 'critiq.db'),
       path.join(__dirname, 'prisma', 'critiq.db'),
     ];
 
@@ -56,7 +88,7 @@ function ensureDatabase() {
       if (fs.existsSync(cand)) {
         try {
           fs.copyFileSync(cand, userDbPath);
-          log(`Base de datos inicializada desde: ${cand}`);
+          log(`Base de datos copiada exitosamente desde: ${cand}`);
           copied = true;
           break;
         } catch (e) {
@@ -66,7 +98,7 @@ function ensureDatabase() {
     }
 
     if (!copied) {
-      log('No se encontró plantilla de base de datos. Se creará automáticamente al guardar.');
+      log('No se encontró plantilla de base de datos. Se creará al guardar la primera valoración.');
     }
   } else {
     log(`Base de datos existente encontrada en: ${userDbPath}`);
@@ -75,23 +107,23 @@ function ensureDatabase() {
   return userDbPath;
 }
 
-function stopNext() {
-  if (!nextProcess) return;
+function stopServer() {
+  if (!serverProcess) return;
   log('Deteniendo servidor...');
   if (/^win/.test(process.platform)) {
-    spawn('taskkill', ['/pid', String(nextProcess.pid), '/f', '/t']);
+    spawn('taskkill', ['/pid', String(serverProcess.pid), '/f', '/t']);
   } else {
     try {
-      if (nextProcess.pid) {
-        process.kill(-nextProcess.pid, 'SIGINT');
+      if (serverProcess.pid) {
+        process.kill(-serverProcess.pid, 'SIGINT');
       }
     } catch {
       try {
-        nextProcess.kill('SIGINT');
+        serverProcess.kill('SIGINT');
       } catch {}
     }
   }
-  nextProcess = null;
+  serverProcess = null;
 }
 
 async function startServer() {
@@ -102,17 +134,22 @@ async function startServer() {
 
   if (isProd) {
     const dbPath = ensureDatabase();
-    log(`Iniciando servidor de producción en ${appUrl}...`);
+    log(`Modo Producción. Inicializando en ${appUrl}...`);
 
     const serverCandidates = [
       path.join(app.getAppPath(), '.next', 'standalone', 'server.js'),
+      path.join(process.resourcesPath || '', 'app', '.next', 'standalone', 'server.js'),
       path.join(__dirname, '.next', 'standalone', 'server.js'),
     ];
 
     const serverPath = serverCandidates.find((p) => fs.existsSync(p));
     if (!serverPath) {
-      throw new Error(`No se encontró server.js en ninguna ruta: ${serverCandidates.join(', ')}`);
+      const err = `No se encontró server.js en ninguna ruta: ${serverCandidates.join(', ')}`;
+      log(err);
+      throw new Error(err);
     }
+
+    log(`Ruta del servidor: ${serverPath}`);
 
     const env = {
       ...process.env,
@@ -123,27 +160,27 @@ async function startServer() {
       DATABASE_URL: `file:${dbPath}`,
     };
 
-    nextProcess = spawn(process.execPath, [serverPath], {
+    serverProcess = spawn(process.execPath, [serverPath], {
       cwd: path.dirname(serverPath),
       env,
       stdio: ['ignore', 'pipe', 'pipe'],
     });
 
-    nextProcess.stdout.on('data', (data) => log(`[server] ${data.toString().trimEnd()}`));
-    nextProcess.stderr.on('data', (data) => log(`[server:err] ${data.toString().trimEnd()}`));
-    nextProcess.on('exit', (code, signal) => {
+    serverProcess.stdout.on('data', (data) => log(`[server] ${data.toString().trimEnd()}`));
+    serverProcess.stderr.on('data', (data) => log(`[server:err] ${data.toString().trimEnd()}`));
+    serverProcess.on('exit', (code, signal) => {
       log(`El servidor terminó (code=${code}, signal=${signal}).`);
-      nextProcess = null;
+      serverProcess = null;
     });
   } else {
-    log(`Iniciando servidor de desarrollo en ${appUrl}...`);
+    log(`Modo Desarrollo. Iniciando en ${appUrl}...`);
     const npmCommand = /^win/.test(process.platform) ? 'npm.cmd' : 'npm';
     const env = {
       ...process.env,
       PORT: String(port),
     };
 
-    nextProcess = spawn(npmCommand, ['run', 'dev'], {
+    serverProcess = spawn(npmCommand, ['run', 'dev'], {
       cwd: __dirname,
       shell: true,
       env,
@@ -151,11 +188,11 @@ async function startServer() {
       detached: !/^win/.test(process.platform),
     });
 
-    nextProcess.stdout.on('data', (data) => log(`[next] ${data.toString().trimEnd()}`));
-    nextProcess.stderr.on('data', (data) => log(`[next:err] ${data.toString().trimEnd()}`));
-    nextProcess.on('exit', (code, signal) => {
+    serverProcess.stdout.on('data', (data) => log(`[next] ${data.toString().trimEnd()}`));
+    serverProcess.stderr.on('data', (data) => log(`[next:err] ${data.toString().trimEnd()}`));
+    serverProcess.on('exit', (code, signal) => {
       log(`El servidor Next.js terminó (code=${code}, signal=${signal}).`);
-      nextProcess = null;
+      serverProcess = null;
     });
   }
 
@@ -166,9 +203,11 @@ function createWindow() {
   mainWindow = new BrowserWindow({
     width: 1280,
     height: 800,
+    minWidth: 1024,
+    minHeight: 700,
     autoHideMenuBar: true,
     title: 'Critiq',
-    backgroundColor: '#000000',
+    backgroundColor: '#0a0a0f',
     icon: path.join(__dirname, 'public', 'icon.png'),
     webPreferences: {
       nodeIntegration: false,
@@ -189,22 +228,23 @@ async function bootstrap() {
   try {
     const url = await startServer();
     log(`Esperando a que el servidor responda en ${url}...`);
-    await waitOn({ resources: [url], timeout: 45000, window: 500 });
-    log('Servidor listo, abriendo ventana.');
+    await waitForServer(url, 45000);
+    log('Servidor en línea, abriendo ventana.');
     await createWindow();
   } catch (error) {
-    const logFile = path.join(app.getPath('userData'), 'critiq.log');
+    const userData = app.getPath('userData');
+    const logFile = path.join(userData, 'critiq.log');
     const message = [
       'No se pudo iniciar el servidor de Critiq.',
       '',
       `Detalle: ${error.message}`,
       '',
-      `Revisa el log para más información: ${logFile}`,
+      `Archivo de log: ${logFile}`,
     ].join('\n');
 
     log(`Fallo al arrancar: ${error.message}`);
     dialog.showErrorBox('Critiq no pudo iniciar', message);
-    stopNext();
+    stopServer();
     app.quit();
   }
 }
@@ -212,8 +252,8 @@ async function bootstrap() {
 app.on('ready', bootstrap);
 
 app.on('window-all-closed', () => {
-  stopNext();
+  stopServer();
   app.quit();
 });
 
-app.on('will-quit', stopNext);
+app.on('will-quit', stopServer);
