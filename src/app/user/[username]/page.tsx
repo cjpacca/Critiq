@@ -2,12 +2,10 @@ import { notFound } from "next/navigation";
 import { getUserByUsername, getUserStats, getUserFavorites } from "@/app/actions/users";
 import { User as UserIcon, Star, Gamepad2, Tv, Film, BookOpen, Music } from "lucide-react";
 import Link from "next/link";
-import { PrismaClient } from "@prisma/client";
+import { prisma } from "@/lib/prisma";
 import { checkFriendship } from "@/app/actions/social";
 import { FriendButton } from "./FriendButton";
 
-
-const prisma = new PrismaClient();
 export const revalidate = 0;
 
 export default async function UserProfilePage({ params }: { params: Promise<{ username: string }> }) {

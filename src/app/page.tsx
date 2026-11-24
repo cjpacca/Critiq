@@ -1,5 +1,4 @@
-import { PrismaClient } from "@prisma/client";
-const prisma = new PrismaClient();
+import { prisma } from "@/lib/prisma";
 import { Film, Tv, Gamepad2, Music, BookOpen, Star } from "lucide-react";
 import { VitrinaDorada } from "@/components/VitrinaDorada";
 import { GalaxiaChart } from "@/components/GalaxiaChart";
@@ -191,7 +190,7 @@ export default async function Home() {
             maxScore: 1500,
             imageClass: "w-20 h-28 aspect-[3/4] rounded-lg",
             items: topGames.map(g => ({
-              id: g.game.rawgId,
+              id: g.game.externalId,
               title: g.game.title,
               poster: g.game.posterUrl || "",
               score: g.totalScore
@@ -205,7 +204,7 @@ export default async function Home() {
             color: mediaColors.books,
             imageClass: "w-20 h-28 aspect-[2/3] rounded-lg",
             items: topBooks.map(b => ({
-              id: b.book.googleId,
+              id: b.book.externalId,
               title: b.book.title,
               subtitle: b.book.author,
               poster: b.book.posterUrl || "",
@@ -220,7 +219,7 @@ export default async function Home() {
             color: mediaColors.music,
             imageClass: "w-24 h-24 rounded-full aspect-square",
             items: topMusic.map(m => ({
-              id: m.music.spotifyId,
+              id: m.music.externalId,
               title: m.music.title,
               subtitle: m.music.artist,
               poster: m.music.posterUrl || "",

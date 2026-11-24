@@ -1,11 +1,7 @@
 "use server";
 
-import { PrismaClient } from "@prisma/client";
+import { prisma } from "@/lib/prisma";
 import { getAlbumTracks } from "./music";
-
-const globalForPrisma = global as unknown as { prisma: PrismaClient };
-const prisma = globalForPrisma.prisma || new PrismaClient();
-if (process.env.NODE_ENV !== "production") globalForPrisma.prisma = prisma;
 
 export async function saveAlbumTrackRating(albumId: string, trackNum: number, score: number) {
   try {
@@ -15,14 +11,14 @@ export async function saveAlbumTrackRating(albumId: string, trackNum: number, sc
     }
 
     let album = await prisma.music.findUnique({
-      where: { spotifyId: albumId }
+      where: { externalId: albumId }
     });
 
     if (!album) {
       const albumData = await getAlbumTracks(albumId);
       album = await prisma.music.create({
         data: {
-          spotifyId: albumId,
+          externalId: albumId,
           type: "album",
           title: albumData.name || "Unknown Album",
           artist: albumData.artists[0]?.name || "Unknown Artist",
@@ -62,7 +58,7 @@ export async function getAlbumTrackRatings(albumId: string) {
   if (!user) return [];
 
   const album = await prisma.music.findUnique({
-    where: { spotifyId: albumId }
+    where: { externalId: albumId }
   });
 
   if (!album) return [];

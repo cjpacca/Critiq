@@ -5,14 +5,12 @@ import { searchMedia } from "@/app/actions/tmdb";
 import { searchMusic, searchAlbums } from "@/app/actions/music";
 import { searchBooks } from "@/app/actions/books";
 import { searchGames } from "@/app/actions/games";
-import { Search, Loader2, Film, Tv, Gamepad2, BookOpen, Music, Disc, Popcorn } from "lucide-react";
+import { Search, Loader2, Film, Tv, Gamepad2, BookOpen, Music, Disc, Popcorn, AlertCircle } from "lucide-react";
 
 export function SearchUI() {
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<any[]>([]);
-
-
-
+  const [searchError, setSearchError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [filter, setFilter] = useState<'multi'|'movie'|'tv'|'track'|'book'|'game'|'album'>('multi');
 
@@ -28,6 +26,7 @@ export function SearchUI() {
     if (!query.trim()) return;
     
     setLoading(true);
+    setSearchError(null);
     try {
       let formattedData = [];
       
@@ -76,6 +75,7 @@ export function SearchUI() {
       setResults(formattedData);
     } catch (error) {
       console.error(error);
+      setSearchError("No se pudieron obtener resultados para esta búsqueda. Comprueba tu conexión a internet o intenta con otro término.");
     } finally {
       setLoading(false);
     }
@@ -84,6 +84,23 @@ export function SearchUI() {
   return (
     <div className="space-y-8">
       <div className="flex flex-col gap-6 mb-12">
+        {/* Alerta de Error Amigable */}
+        {searchError && (
+          <div className="p-4 rounded-2xl bg-red-500/10 border border-red-500/30 text-red-300 flex items-center justify-between gap-3 animate-in fade-in duration-300">
+            <div className="flex items-center gap-3">
+              <AlertCircle size={20} className="text-red-400 flex-shrink-0" />
+              <p className="text-sm font-medium">{searchError}</p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setSearchError(null)}
+              className="text-xs uppercase font-bold text-red-400 hover:text-white px-2 py-1 rounded-lg hover:bg-white/10 transition-colors"
+            >
+              Cerrar
+            </button>
+          </div>
+        )}
+
         {/* Barra de Búsqueda Fluida */}
         <form onSubmit={handleSearch} className="flex gap-4">
           <div className="relative flex-1 group">

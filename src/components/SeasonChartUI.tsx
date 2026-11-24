@@ -6,37 +6,7 @@ import { getTvSeasonDetails } from "@/app/actions/tmdb";
 import { saveEpisodeRating } from "@/app/actions/episodes";
 import { LineChart, Line, BarChart, Bar, Cell, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, ReferenceLine } from "recharts";
 import { Loader2, Check, Save } from "lucide-react";
-
-const SCORE_COLORS = [
-  [75, 85, 99],    // 0: Gris Oscuro
-  [156, 163, 175], // 1: Gris
-  [200, 130, 150], // 2: Rosa apagado
-  [255, 255, 255], // 3: Blanco
-  [249, 115, 22],  // 4: Naranja
-  [239, 68, 68],   // 5: Rojo
-  [168, 85, 247],  // 6: Morado
-  [234, 179, 8],   // 7: Amarillo Mostaza
-  [59, 130, 246],  // 8: Azul
-  [0, 229, 255],   // 9: Aqua Brillante
-  [34, 197, 94]    // 10: Verde
-];
-
-function getColorForScore(score: number | undefined) {
-  if (score === undefined || score === null) return 'rgba(255, 255, 255, 0.03)';
-  const lower = Math.floor(score);
-  const upper = Math.ceil(score);
-  if (lower >= 10) return `rgb(${SCORE_COLORS[10].join(',')})`;
-  if (lower < 0) return `rgb(${SCORE_COLORS[0].join(',')})`;
-  if (lower === upper) return `rgb(${SCORE_COLORS[lower].join(',')})`;
-
-  const fraction = score - lower;
-  const c1 = SCORE_COLORS[lower];
-  const c2 = SCORE_COLORS[upper];
-  const r = Math.round(c1[0] + (c2[0] - c1[0]) * fraction);
-  const g = Math.round(c1[1] + (c2[1] - c1[1]) * fraction);
-  const b = Math.round(c1[2] + (c2[2] - c1[2]) * fraction);
-  return `rgb(${r}, ${g}, ${b})`;
-}
+import { getColorForScore } from "@/lib/colors";
 
 export function SeasonChartUI({ tmdbId, seasons, pastRatings }: { tmdbId: string, seasons: any[], pastRatings: any[] }) {
   const validSeasons = seasons.filter(s => s.season_number > 0);

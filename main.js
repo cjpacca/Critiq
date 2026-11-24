@@ -2,12 +2,12 @@ const { app, BrowserWindow, dialog } = require('electron');
 const { spawn } = require('child_process');
 const fs = require('fs');
 const path = require('path');
+const net = require('net');
 const waitOn = require('wait-on');
 
 let mainWindow;
 let nextProcess;
-
-const APP_URL = 'http://localhost:3000';
+let appUrl = 'http://127.0.0.1:3000';
 
 function log(message) {
   const line = `[${new Date().toISOString()}] ${message}`;
@@ -17,45 +17,149 @@ function log(message) {
     fs.mkdirSync(path.dirname(logFile), { recursive: true });
     fs.appendFileSync(logFile, line + '\n');
   } catch {
-    // Si no se puede escribir el log, al menos queda en consola.
+    // Si no se puede escribir el log, queda en consola.
   }
+}
+
+function getAvailablePort(preferredPort = 3000) {
+  return new Promise((resolve) => {
+    const server = net.createServer();
+    server.once('error', () => {
+      const altServer = net.createServer();
+      altServer.listen(0, '127.0.0.1', () => {
+        const port = altServer.address().port;
+        altServer.close(() => resolve(port));
+      });
+    });
+    server.once('listening', () => {
+      server.close(() => resolve(preferredPort));
+    });
+    server.listen(preferredPort, '127.0.0.1');
+  });
+}
+
+function ensureDatabase() {
+  const userData = app.getPath('userData');
+  const userDbPath = path.join(userData, 'critiq.db');
+  fs.mkdirSync(userData, { recursive: true });
+
+  if (!fs.existsSync(userDbPath)) {
+    log(`Inicializando base de datos en: ${userDbPath}`);
+    const candidateTemplates = [
+      path.join(process.resourcesPath || '', 'template.db'),
+      path.join(process.resourcesPath || '', 'prisma', 'critiq.db'),
+      path.join(__dirname, 'prisma', 'critiq.db'),
+    ];
+
+    let copied = false;
+    for (const cand of candidateTemplates) {
+      if (fs.existsSync(cand)) {
+        try {
+          fs.copyFileSync(cand, userDbPath);
+          log(`Base de datos inicializada desde: ${cand}`);
+          copied = true;
+          break;
+        } catch (e) {
+          log(`No se pudo copiar desde ${cand}: ${e.message}`);
+        }
+      }
+    }
+
+    if (!copied) {
+      log('No se encontró plantilla de base de datos. Se creará automáticamente al guardar.');
+    }
+  } else {
+    log(`Base de datos existente encontrada en: ${userDbPath}`);
+  }
+
+  return userDbPath;
 }
 
 function stopNext() {
   if (!nextProcess) return;
+  log('Deteniendo servidor...');
   if (/^win/.test(process.platform)) {
     spawn('taskkill', ['/pid', String(nextProcess.pid), '/f', '/t']);
   } else {
     try {
-      // El servidor se lanza como líder de grupo (detached). Usar el PID
-      // negativo termina también npm y next dev, no solo el shell intermedio.
-      process.kill(-nextProcess.pid, 'SIGINT');
+      if (nextProcess.pid) {
+        process.kill(-nextProcess.pid, 'SIGINT');
+      }
     } catch {
-      nextProcess.kill('SIGINT');
+      try {
+        nextProcess.kill('SIGINT');
+      } catch {}
     }
   }
   nextProcess = null;
 }
 
-function startNext() {
-  log('Iniciando servidor Next.js...');
-  const npmCommand = /^win/.test(process.platform) ? 'npm.cmd' : 'npm';
+async function startServer() {
+  const isProd = app.isPackaged;
+  const preferredPort = isProd ? 34567 : 3000;
+  const port = await getAvailablePort(preferredPort);
+  appUrl = `http://127.0.0.1:${port}`;
 
-  nextProcess = spawn(npmCommand, ['run', 'dev'], {
-    cwd: __dirname,
-    shell: true,
-    stdio: ['ignore', 'pipe', 'pipe'],
-    // En POSIX permite matar el grupo completo (npm + next dev) al cerrar.
-    detached: !/^win/.test(process.platform),
-  });
+  if (isProd) {
+    const dbPath = ensureDatabase();
+    log(`Iniciando servidor de producción en ${appUrl}...`);
 
-  nextProcess.stdout.on('data', (data) => log(`[next] ${data.toString().trimEnd()}`));
-  nextProcess.stderr.on('data', (data) => log(`[next:err] ${data.toString().trimEnd()}`));
-  nextProcess.on('error', (error) => log(`No se pudo iniciar Next.js: ${error.message}`));
-  nextProcess.on('exit', (code, signal) => {
-    log(`El servidor Next.js terminó (code=${code}, signal=${signal}).`);
-    nextProcess = null;
-  });
+    const serverCandidates = [
+      path.join(app.getAppPath(), '.next', 'standalone', 'server.js'),
+      path.join(__dirname, '.next', 'standalone', 'server.js'),
+    ];
+
+    const serverPath = serverCandidates.find((p) => fs.existsSync(p));
+    if (!serverPath) {
+      throw new Error(`No se encontró server.js en ninguna ruta: ${serverCandidates.join(', ')}`);
+    }
+
+    const env = {
+      ...process.env,
+      ELECTRON_RUN_AS_NODE: '1',
+      PORT: String(port),
+      HOSTNAME: '127.0.0.1',
+      NODE_ENV: 'production',
+      DATABASE_URL: `file:${dbPath}`,
+    };
+
+    nextProcess = spawn(process.execPath, [serverPath], {
+      cwd: path.dirname(serverPath),
+      env,
+      stdio: ['ignore', 'pipe', 'pipe'],
+    });
+
+    nextProcess.stdout.on('data', (data) => log(`[server] ${data.toString().trimEnd()}`));
+    nextProcess.stderr.on('data', (data) => log(`[server:err] ${data.toString().trimEnd()}`));
+    nextProcess.on('exit', (code, signal) => {
+      log(`El servidor terminó (code=${code}, signal=${signal}).`);
+      nextProcess = null;
+    });
+  } else {
+    log(`Iniciando servidor de desarrollo en ${appUrl}...`);
+    const npmCommand = /^win/.test(process.platform) ? 'npm.cmd' : 'npm';
+    const env = {
+      ...process.env,
+      PORT: String(port),
+    };
+
+    nextProcess = spawn(npmCommand, ['run', 'dev'], {
+      cwd: __dirname,
+      shell: true,
+      env,
+      stdio: ['ignore', 'pipe', 'pipe'],
+      detached: !/^win/.test(process.platform),
+    });
+
+    nextProcess.stdout.on('data', (data) => log(`[next] ${data.toString().trimEnd()}`));
+    nextProcess.stderr.on('data', (data) => log(`[next:err] ${data.toString().trimEnd()}`));
+    nextProcess.on('exit', (code, signal) => {
+      log(`El servidor Next.js terminó (code=${code}, signal=${signal}).`);
+      nextProcess = null;
+    });
+  }
+
+  return appUrl;
 }
 
 function createWindow() {
@@ -65,7 +169,7 @@ function createWindow() {
     autoHideMenuBar: true,
     title: 'Critiq',
     backgroundColor: '#000000',
-    icon: path.join(__dirname, 'public', 'taskbar_icon.jpeg'),
+    icon: path.join(__dirname, 'public', 'icon.png'),
     webPreferences: {
       nodeIntegration: false,
       contextIsolation: true,
@@ -76,16 +180,16 @@ function createWindow() {
     mainWindow = null;
   });
 
-  return mainWindow.loadURL(APP_URL);
+  return mainWindow.loadURL(appUrl);
 }
 
 async function bootstrap() {
   app.name = 'Critiq';
 
-  startNext();
-
   try {
-    await waitOn({ resources: [APP_URL], timeout: 45000, window: 500 });
+    const url = await startServer();
+    log(`Esperando a que el servidor responda en ${url}...`);
+    await waitOn({ resources: [url], timeout: 45000, window: 500 });
     log('Servidor listo, abriendo ventana.');
     await createWindow();
   } catch (error) {
@@ -96,9 +200,6 @@ async function bootstrap() {
       `Detalle: ${error.message}`,
       '',
       `Revisa el log para más información: ${logFile}`,
-      '',
-      'Si el problema persiste, ejecuta "npx prisma db push" en la carpeta webapp',
-      'y vuelve a abrir la aplicación.',
     ].join('\n');
 
     log(`Fallo al arrancar: ${error.message}`);

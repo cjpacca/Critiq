@@ -3,33 +3,44 @@
 export async function searchGames(query: string) {
   if (!query) return [];
   
-  // Usamos Speedrun API: Es pública, sin keys, sin 2FA y tiene la base de datos de juegos más extensa.
-  const res = await fetch(`https://www.speedrun.com/api/v1/games?name=${encodeURIComponent(query)}&max=12`);
-  if (!res.ok) throw new Error("Failed to search Games");
-  const data = await res.json();
-  
-  if (!data.data) return [];
+  try {
+    const res = await fetch(`https://www.speedrun.com/api/v1/games?name=${encodeURIComponent(query)}&max=12`, {
+      signal: AbortSignal.timeout(8000)
+    });
+    if (!res.ok) throw new Error("Failed to search Games");
+    const data = await res.json();
+    
+    if (!data.data) return [];
 
-  return data.data.map((item: any) => ({
-    id: item.id,
-    title: item.names?.international || "Unknown",
-    poster: item.assets?.["cover-large"]?.uri || null,
-    year: item.released ? item.released.toString() : "Unknown",
-    type: 'game'
-  }));
+    return data.data.map((item: any) => ({
+      id: item.id,
+      title: item.names?.international || "Unknown",
+      poster: item.assets?.["cover-large"]?.uri || null,
+      year: item.released ? item.released.toString() : "Unknown",
+      type: 'game'
+    }));
+  } catch (e: any) {
+    console.error("Games search error:", e);
+    throw new Error(e.message || "Error al buscar videojuegos");
+  }
 }
-
 
 async function enrichWithWikidata(title: string) {
   try {
-    const searchRes = await fetch(`https://www.wikidata.org/w/api.php?action=wbsearchentities&search=${encodeURIComponent(title)}&language=es&format=json`);
+    const searchRes = await fetch(
+      `https://www.wikidata.org/w/api.php?action=wbsearchentities&search=${encodeURIComponent(title)}&language=es&format=json`,
+      { signal: AbortSignal.timeout(5000) }
+    );
     const searchData = await searchRes.json();
     if (!searchData.search || searchData.search.length === 0) return null;
     
     const entity = searchData.search.find((s: any) => s.description && (s.description.toLowerCase().includes("videojuego") || s.description.toLowerCase().includes("juego"))) || searchData.search[0];
     const entityId = entity.id;
     
-    const entityRes = await fetch(`https://www.wikidata.org/w/api.php?action=wbgetentities&ids=${entityId}&format=json&props=claims`);
+    const entityRes = await fetch(
+      `https://www.wikidata.org/w/api.php?action=wbgetentities&ids=${entityId}&format=json&props=claims`,
+      { signal: AbortSignal.timeout(5000) }
+    );
     const entityData = await entityRes.json();
     const claims = entityData.entities[entityId].claims;
     
@@ -41,7 +52,10 @@ async function enrichWithWikidata(title: string) {
     
     const idsToFetch = [devId, genreId].filter(Boolean).join("|");
     if (idsToFetch) {
-      const labelsRes = await fetch(`https://www.wikidata.org/w/api.php?action=wbgetentities&ids=${idsToFetch}&format=json&props=labels`);
+      const labelsRes = await fetch(
+        `https://www.wikidata.org/w/api.php?action=wbgetentities&ids=${idsToFetch}&format=json&props=labels`,
+        { signal: AbortSignal.timeout(5000) }
+      );
       const labelsData = await labelsRes.json();
       
       if (devId && labelsData.entities[devId]) {
@@ -59,22 +73,29 @@ async function enrichWithWikidata(title: string) {
 }
 
 export async function getGameDetails(id: string) {
-  const res = await fetch(`https://www.speedrun.com/api/v1/games/${id}`);
-  if (!res.ok) throw new Error("Failed to fetch Game details");
-  const data = await res.json();
-  const item = data.data;
+  try {
+    const res = await fetch(`https://www.speedrun.com/api/v1/games/${id}`, {
+      signal: AbortSignal.timeout(8000)
+    });
+    if (!res.ok) throw new Error("Failed to fetch Game details");
+    const data = await res.json();
+    const item = data.data;
 
-  const title = item.names?.international || "Unknown";
-  const extra = await enrichWithWikidata(title);
-  
-  return {
-    id,
-    title,
-    posterUrl: item.assets?.["cover-large"]?.uri || "",
-    year: item.released ? item.released.toString() : "Unknown",
-    description: `Videojuego oficial lanzado en ${item.released}.`,
-    raw_metadata: JSON.stringify({...item,
-      enriched_developer: extra?.developer || null,
-      enriched_genre: extra?.genre || null})
-  };
+    const title = item.names?.international || "Unknown";
+    const extra = await enrichWithWikidata(title);
+    
+    return {
+      id,
+      title,
+      posterUrl: item.assets?.["cover-large"]?.uri || "",
+      year: item.released ? item.released.toString() : "Unknown",
+      description: `Videojuego oficial lanzado en ${item.released}.`,
+      raw_metadata: JSON.stringify({...item,
+        enriched_developer: extra?.developer || null,
+        enriched_genre: extra?.genre || null})
+    };
+  } catch (e: any) {
+    console.error("Game details error:", e);
+    throw new Error(e.message || "Error al obtener detalles del videojuego");
+  }
 }

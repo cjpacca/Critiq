@@ -1,11 +1,7 @@
 
 "use server";
 
-import { PrismaClient } from "@prisma/client";
-
-const globalForPrisma = global as unknown as { prisma: PrismaClient };
-const prisma = globalForPrisma.prisma || new PrismaClient();
-if (process.env.NODE_ENV !== "production") globalForPrisma.prisma = prisma;
+import { prisma } from "@/lib/prisma";
 
 export async function saveRating(type: 'movie' | 'tv' | 'track' | 'book' | 'game', mediaData: any, scores: Record<string, number>, extendedStats: any = {}) {
   try {
@@ -106,10 +102,10 @@ export async function saveRating(type: 'movie' | 'tv' | 'track' | 'book' | 'game
       } catch (e) {}
 
       const music = await prisma.music.upsert({
-        where: { spotifyId: String(mediaData.id) },
+        where: { externalId: String(mediaData.id) },
         update: {},
         create: {
-          spotifyId: String(mediaData.id),
+          externalId: String(mediaData.id),
           title: mediaData.name || "Unknown Track",
           type: 'track',
           artist: mediaData.artists?.[0]?.name || "Unknown Artist",
@@ -142,10 +138,10 @@ export async function saveRating(type: 'movie' | 'tv' | 'track' | 'book' | 'game
 
     } else if (type === 'book') {
       const book = await prisma.book.upsert({
-        where: { googleId: String(mediaData.id) },
+        where: { externalId: String(mediaData.id) },
         update: {},
         create: {
-          googleId: String(mediaData.id),
+          externalId: String(mediaData.id),
           title: mediaData.title || "Unknown Book",
           author: mediaData.author || "Unknown Author",
           posterUrl: mediaData.posterUrl || "",
@@ -179,10 +175,10 @@ export async function saveRating(type: 'movie' | 'tv' | 'track' | 'book' | 'game
 
     } else if (type === 'game') {
       const game = await prisma.game.upsert({
-        where: { rawgId: String(mediaData.id) },
+        where: { externalId: String(mediaData.id) },
         update: {},
         create: {
-          rawgId: String(mediaData.id),
+          externalId: String(mediaData.id),
           title: mediaData.title || "Unknown Game",
           posterUrl: mediaData.posterUrl || "",
           releaseDate: null,
@@ -254,7 +250,7 @@ export async function getCommunityStats(type: string, id: string) {
       });
       return stats._count.id > 0 ? stats : null;
     } else if (type === 'game') {
-      const game = await prisma.game.findUnique({ where: { rawgId: id } });
+      const game = await prisma.game.findUnique({ where: { externalId: id } });
       if (!game) return null;
       const stats = await prisma.gameRating.aggregate({
         where: { gameId: game.id },
@@ -263,7 +259,7 @@ export async function getCommunityStats(type: string, id: string) {
       });
       return stats._count.id > 0 ? stats : null;
     } else if (type === 'book') {
-      const book = await prisma.book.findUnique({ where: { googleId: id } });
+      const book = await prisma.book.findUnique({ where: { externalId: id } });
       if (!book) return null;
       const stats = await prisma.bookRating.aggregate({
         where: { bookId: book.id },
@@ -272,7 +268,7 @@ export async function getCommunityStats(type: string, id: string) {
       });
       return stats._count.id > 0 ? stats : null;
     } else if (type === 'track') {
-      const track = await prisma.music.findUnique({ where: { spotifyId: id } });
+      const track = await prisma.music.findUnique({ where: { externalId: id } });
       if (!track) return null;
       const stats = await prisma.musicRating.aggregate({
         where: { musicId: track.id },
@@ -291,7 +287,7 @@ export async function getCommunityStatsDetailed(type: string, id: string) {
   try {
     let advanced = {};
     if (type === 'game') {
-      const game = await prisma.game.findUnique({ where: { rawgId: id } });
+      const game = await prisma.game.findUnique({ where: { externalId: id } });
       if (!game) return null;
       const stats = await prisma.gameRating.aggregate({
         where: { gameId: game.id },
@@ -367,7 +363,7 @@ export async function getCommunityStatsDetailed(type: string, id: string) {
       };
       return { base: stats, advanced };
     } else if (type === 'book') {
-      const book = await prisma.book.findUnique({ where: { googleId: id } });
+      const book = await prisma.book.findUnique({ where: { externalId: id } });
       if (!book) return null;
       const stats = await prisma.bookRating.aggregate({
         where: { bookId: book.id },
@@ -412,7 +408,7 @@ export async function getUserRating(type: 'movie' | 'tv' | 'track' | 'book' | 'g
     return prisma.seriesRating.findFirst({ where: { userId: user.id, seriesId: media.id } });
   }
   if (type === 'game') {
-    const media = await prisma.game.findUnique({ where: { rawgId: mediaId } });
+    const media = await prisma.game.findUnique({ where: { externalId: mediaId } });
     if (!media) return null;
     const rating = await prisma.gameRating.findFirst({ where: { userId: user.id, gameId: media.id } });
     if (!rating) return null;
@@ -424,12 +420,12 @@ export async function getUserRating(type: 'movie' | 'tv' | 'track' | 'book' | 'g
     };
   }
   if (type === 'book') {
-    const media = await prisma.book.findUnique({ where: { googleId: mediaId } });
+    const media = await prisma.book.findUnique({ where: { externalId: mediaId } });
     if (!media) return null;
     return prisma.bookRating.findFirst({ where: { userId: user.id, bookId: media.id } });
   }
   if (type === 'track') {
-    const media = await prisma.music.findUnique({ where: { spotifyId: mediaId } });
+    const media = await prisma.music.findUnique({ where: { externalId: mediaId } });
     if (!media) return null;
     return prisma.musicRating.findFirst({ where: { userId: user.id, musicId: media.id } });
   }

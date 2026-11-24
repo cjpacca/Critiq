@@ -1,7 +1,6 @@
-import { PrismaClient } from "@prisma/client";
+import { prisma } from "@/lib/prisma";
 import { TopsClient } from "./TopsClient";
 
-const prisma = new PrismaClient();
 export const revalidate = 0;
 
 export default async function TopsPage({ searchParams }: { searchParams: Promise<{ tab?: string }> }) {

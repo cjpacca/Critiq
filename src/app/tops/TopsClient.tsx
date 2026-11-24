@@ -12,9 +12,9 @@ export function TopsClient({ initialTab, movies, series, games, books, music }: 
   const tabs = [
     { id: 'movies', label: 'Películas', icon: Film, color: 'text-purple-400', bg: 'bg-purple-500/20', border: 'border-purple-500', data: movies, type: 'movie', idField: 'tmdbId', imgObj: 'movie' },
     { id: 'series', label: 'Series', icon: Tv, color: 'text-blue-400', bg: 'bg-blue-500/20', border: 'border-blue-500', data: series, type: 'tv', idField: 'tmdbId', imgObj: 'series' },
-    { id: 'games', label: 'Videojuegos', icon: Gamepad2, color: 'text-green-400', bg: 'bg-green-500/20', border: 'border-green-500', data: games, type: 'game', idField: 'rawgId', imgObj: 'game' },
-    { id: 'books', label: 'Libros', icon: BookOpen, color: 'text-orange-400', bg: 'bg-orange-500/20', border: 'border-orange-500', data: books, type: 'book', idField: 'googleId', imgObj: 'book' },
-    { id: 'music', label: 'Música', icon: Music, color: 'text-yellow-400', bg: 'bg-yellow-500/20', border: 'border-yellow-500', data: music, type: 'track', idField: 'spotifyId', imgObj: 'music' },
+    { id: 'games', label: 'Videojuegos', icon: Gamepad2, color: 'text-green-400', bg: 'bg-green-500/20', border: 'border-green-500', data: games, type: 'game', idField: 'externalId', imgObj: 'game' },
+    { id: 'books', label: 'Libros', icon: BookOpen, color: 'text-orange-400', bg: 'bg-orange-500/20', border: 'border-orange-500', data: books, type: 'book', idField: 'externalId', imgObj: 'book' },
+    { id: 'music', label: 'Música', icon: Music, color: 'text-yellow-400', bg: 'bg-yellow-500/20', border: 'border-yellow-500', data: music, type: 'track', idField: 'externalId', imgObj: 'music' },
   ];
 
   const currentTab = tabs.find(t => t.id === activeTab) || tabs[0];

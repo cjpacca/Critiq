@@ -1,9 +1,8 @@
-import { PrismaClient } from "@prisma/client";
+import { prisma } from "@/lib/prisma";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Film, Tv, Gamepad2, Music, BookOpen, Disc } from "lucide-react";
 
-const prisma = new PrismaClient();
 export const revalidate = 0;
 
 export default async function ModulePage({ params }: { params: Promise<{ module: string }> }) {
@@ -36,19 +35,19 @@ export default async function ModulePage({ params }: { params: Promise<{ module:
     Icon = Gamepad2;
     color = "text-green-500";
     const ratings = await prisma.gameRating.findMany({ include: { game: true }, orderBy: { totalScore: 'desc' } });
-    items = ratings.map(r => ({ id: r.game.rawgId, title: r.game.title, poster: r.game.posterUrl, score: r.totalScore, type: 'game' }));
+    items = ratings.map(r => ({ id: r.game.externalId, title: r.game.title, poster: r.game.posterUrl, score: r.totalScore, type: 'game' }));
   } else if (module === 'music') {
     title = "Mis Canciones";
     Icon = Music;
     color = "text-yellow-400";
     const ratings = await prisma.musicRating.findMany({ include: { music: true }, orderBy: { totalScore: 'desc' } });
-    items = ratings.map(r => ({ id: r.music.spotifyId, title: r.music.title, poster: r.music.posterUrl, score: r.totalScore, type: 'track' }));
+    items = ratings.map(r => ({ id: r.music.externalId, title: r.music.title, poster: r.music.posterUrl, score: r.totalScore, type: 'track' }));
   } else if (module === 'books') {
     title = "Mis Libros";
     Icon = BookOpen;
     color = "text-orange-400";
     const ratings = await prisma.bookRating.findMany({ include: { book: true }, orderBy: { totalScore: 'desc' } });
-    items = ratings.map(r => ({ id: r.book.googleId, title: r.book.title, poster: r.book.posterUrl, score: r.totalScore, type: 'book' }));
+    items = ratings.map(r => ({ id: r.book.externalId, title: r.book.title, poster: r.book.posterUrl, score: r.totalScore, type: 'book' }));
   } else if (module === 'albums') {
     title = "Mis Álbumes";
     Icon = Disc;

@@ -4,37 +4,7 @@ import { useState, useMemo } from "react";
 import { saveAlbumTrackRating } from "@/app/actions/albums";
 import { LineChart, Line, BarChart, Bar, Cell, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from "recharts";
 import { Check } from "lucide-react";
-
-const SCORE_COLORS = [
-  [239, 68, 68],   // 0
-  [249, 115, 22],  // 1
-  [249, 168, 21],  // 2
-  [234, 179, 8],   // 3
-  [253, 224, 71],  // 4
-  [163, 230, 53],  // 5
-  [34, 197, 94],   // 6
-  [16, 185, 129],  // 7
-  [6, 182, 212],   // 8
-  [59, 130, 246],  // 9
-  [37, 99, 235]    // 10
-];
-
-function getColorForScore(score: number | undefined) {
-  if (score === undefined || score === null) return 'rgba(255, 255, 255, 0.03)';
-  const lower = Math.floor(score);
-  const upper = Math.ceil(score);
-  if (lower >= 10) return `rgb(${SCORE_COLORS[10].join(',')})`;
-  if (lower < 0) return `rgb(${SCORE_COLORS[0].join(',')})`;
-  if (lower === upper) return `rgb(${SCORE_COLORS[lower].join(',')})`;
-
-  const fraction = score - lower;
-  const c1 = SCORE_COLORS[lower];
-  const c2 = SCORE_COLORS[upper];
-  const r = Math.round(c1[0] + (c2[0] - c1[0]) * fraction);
-  const g = Math.round(c1[1] + (c2[1] - c1[1]) * fraction);
-  const b = Math.round(c1[2] + (c2[2] - c1[2]) * fraction);
-  return `rgb(${r}, ${g}, ${b})`;
-}
+import { getColorForScore } from "@/lib/colors";
 
 export function AlbumGraphUI({ albumId, tracks, pastRatings }: { albumId: string, tracks: any[], pastRatings: any[] }) {
   const [saving, setSaving] = useState<number | null>(null);

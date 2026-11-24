@@ -1,9 +1,7 @@
 "use server";
 
-import { PrismaClient } from "@prisma/client";
+import { prisma } from "@/lib/prisma";
 
-const globalForPrisma = global as unknown as { prisma: PrismaClient };
-const prisma = globalForPrisma.prisma || new PrismaClient();
 
 export async function getUserByUsername(username: string) {
   try {
@@ -60,8 +58,8 @@ export async function getUserFavorites(userId: string) {
     const favorites = [
       ...movies.map(m => ({ id: m.movie.tmdbId, title: m.movie.title, poster: m.movie.posterUrl ? `https://image.tmdb.org/t/p/w500${m.movie.posterUrl}` : null, score: m.totalScore, type: 'movie' })),
       ...series.map(s => ({ id: s.series.tmdbId, title: s.series.title, poster: s.series.posterUrl ? `https://image.tmdb.org/t/p/w500${s.series.posterUrl}` : null, score: s.totalScore, type: 'tv' })),
-      ...games.map(g => ({ id: g.game.rawgId, title: g.game.title, poster: g.game.posterUrl, score: g.totalScore, type: 'game' })),
-      ...books.map(b => ({ id: b.book.googleId, title: b.book.title, poster: b.book.posterUrl, score: b.totalScore, type: 'book' }))
+      ...games.map(g => ({ id: g.game.externalId, title: g.game.title, poster: g.game.posterUrl, score: g.totalScore, type: 'game' })),
+      ...books.map(b => ({ id: b.book.externalId, title: b.book.title, poster: b.book.posterUrl, score: b.totalScore, type: 'book' }))
     ];
 
     return favorites.sort((a, b) => b.score - a.score).slice(0, 5); // Top 5 overall favorites

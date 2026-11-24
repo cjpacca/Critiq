@@ -1,10 +1,9 @@
 import { notFound } from "next/navigation";
 import { getUserByUsername } from "@/app/actions/users";
-import { PrismaClient } from "@prisma/client";
+import { prisma } from "@/lib/prisma";
 import { Star, Swords, CheckCircle2 } from "lucide-react";
 import Link from "next/link";
 
-const prisma = new PrismaClient();
 export const revalidate = 0;
 
 export default async function ComparePage({ params }: { params: Promise<{ userA: string, userB: string }> }) {
@@ -44,7 +43,7 @@ export default async function ComparePage({ params }: { params: Promise<{ userA:
     const gB = gamesB.find(b => b.gameId === gA.gameId);
     if (gB) {
       overlaps.push({
-        id: gA.game.rawgId,
+        id: gA.game.externalId,
         title: gA.game.title,
         type: 'game',
         poster: gA.game.posterUrl,

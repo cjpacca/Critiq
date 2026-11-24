@@ -61,7 +61,7 @@ model Movie {
 
 model Game {
   id           String   @id @default(uuid())
-  rawgId       String   @unique
+  externalId   String   @unique @map("rawgId")
   title        String
   posterUrl    String?
   releaseDate  DateTime?
@@ -73,7 +73,7 @@ model Game {
 
 model Music {
   id           String   @id @default(uuid())
-  spotifyId    String   @unique
+  externalId   String   @unique @map("spotifyId")
   title        String   
   type         String   // "album" o "track"
   artist       String
@@ -88,7 +88,7 @@ model Music {
 
 model Book {
   id           String   @id @default(uuid())
-  googleId     String   @unique 
+  externalId   String   @unique @map("googleId")
   title        String
   author       String
   posterUrl    String?

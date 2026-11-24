@@ -22,6 +22,18 @@ export default async function RatePage({ params }: { params: Promise<{ type: str
   const communityStats = await getCommunityStatsDetailed(type, id);
   const userRating = await getUserRating(type as any, id);
 
+  function parseRawMetadata(raw: any) {
+    if (!raw) return {};
+    if (typeof raw === "string") {
+      try {
+        return JSON.parse(raw);
+      } catch {
+        return {};
+      }
+    }
+    return raw;
+  }
+
   if (type === 'track') {
     media = await getMusicTrackDetails(id);
     posterUrl = media.album?.images?.[0]?.url;
@@ -39,20 +51,22 @@ export default async function RatePage({ params }: { params: Promise<{ type: str
     tags.push(`${media.tracks?.length || 0} Pistas`);
   } else if (type === 'book') {
     media = await getBookDetails(id);
+    const rawMeta = parseRawMetadata(media?.raw_metadata);
     posterUrl = media.posterUrl || "";
     title = media.title;
     year = ""; 
     description = media.description ? media.description.replace(/(<([^>]+)>)/gi, "").substring(0, 500) + "..." : `Libro escrito por ${media.author}.`;
     if (media.author && media.author !== "Autor desconocido") tags.push(media.author);
-    if ((typeof media?.raw_metadata === "string" ? JSON.parse(media.raw_metadata) : (media?.raw_metadata || {}))?.subjects?.length > 0) tags.push((typeof media?.raw_metadata === "string" ? JSON.parse(media.raw_metadata) : (media?.raw_metadata || {})).subjects[0]);
+    if (rawMeta.subjects?.length > 0) tags.push(rawMeta.subjects[0]);
   } else if (type === 'game') {
     media = await getGameDetails(id);
+    const rawMeta = parseRawMetadata(media?.raw_metadata);
     posterUrl = media.posterUrl || "";
     title = media.title;
     year = media.year;
     description = media.description;
-    if ((typeof media?.raw_metadata === "string" ? JSON.parse(media.raw_metadata) : (media?.raw_metadata || {}))?.enriched_developer) tags.push(`Desarrollador: ${(typeof media?.raw_metadata === "string" ? JSON.parse(media.raw_metadata) : (media?.raw_metadata || {})).enriched_developer}`);
-    if ((typeof media?.raw_metadata === "string" ? JSON.parse(media.raw_metadata) : (media?.raw_metadata || {}))?.enriched_genre) tags.push(`Género: ${(typeof media?.raw_metadata === "string" ? JSON.parse(media.raw_metadata) : (media?.raw_metadata || {})).enriched_genre}`);
+    if (rawMeta.enriched_developer) tags.push(`Desarrollador: ${rawMeta.enriched_developer}`);
+    if (rawMeta.enriched_genre) tags.push(`Género: ${rawMeta.enriched_genre}`);
   } else {
     media = await getMediaDetails(id, type as 'movie' | 'tv');
     posterUrl = `https://image.tmdb.org/t/p/w780${media.poster_path}`;

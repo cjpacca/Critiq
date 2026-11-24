@@ -1,10 +1,6 @@
 "use server";
 
-import { PrismaClient } from "@prisma/client";
-
-const globalForPrisma = global as unknown as { prisma: PrismaClient };
-const prisma = globalForPrisma.prisma || new PrismaClient();
-if (process.env.NODE_ENV !== "production") globalForPrisma.prisma = prisma;
+import { prisma } from "@/lib/prisma";
 import { getMediaDetails } from "./tmdb";
 
 export async function saveEpisodeRating(tmdbId: string, seasonNum: number, episodeNum: number, score: number) {
