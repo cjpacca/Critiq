@@ -21,4 +21,13 @@ if (fs.existsSync(srcPublic)) {
   console.log('[standalone] ✓ public copiado exitosamente');
 }
 
+// Limpiar DATABASE_URL de .next/standalone/.env para que no sobreescriba process.env en runtime
+const standaloneEnv = path.join(root, '.next', 'standalone', '.env');
+if (fs.existsSync(standaloneEnv)) {
+  let envContent = fs.readFileSync(standaloneEnv, 'utf-8');
+  envContent = envContent.replace(/^DATABASE_URL=.*$/gm, '# DATABASE_URL gestionado dinámicamente por Electron');
+  fs.writeFileSync(standaloneEnv, envContent);
+  console.log('[standalone] ✓ DATABASE_URL sanitizado en .next/standalone/.env');
+}
+
 console.log('[standalone] Preparación completada.');

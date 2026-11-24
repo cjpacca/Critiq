@@ -45,23 +45,35 @@ function getAvailablePort(preferredPort = 3000) {
   });
 }
 
+function getPrismaDatabaseUrl(dbPath) {
+  const normalized = dbPath.replace(/\\/g, '/');
+  return `file:${normalized}`;
+}
+
 function waitForServer(url, timeoutMs = 45000) {
   const startTime = Date.now();
+  const healthUrl = `${url}/api/health`;
   return new Promise((resolve, reject) => {
     function ping() {
-      const req = http.get(url, (res) => {
-        // Cualquier respuesta HTTP significa que el servidor está escuchando
+      const req = http.get(healthUrl, (res) => {
+        log(`Ping health check status: ${res.statusCode}`);
         res.resume();
-        resolve();
+        res.on('end', () => {
+          if (res.statusCode && res.statusCode < 500) {
+            resolve();
+          } else {
+            setTimeout(ping, 350);
+          }
+        });
       });
-      req.on('error', () => {
+      req.on('error', (err) => {
         if (Date.now() - startTime > timeoutMs) {
-          reject(new Error(`Tiempo de espera agotado conectando con ${url}`));
+          reject(new Error(`Tiempo de espera agotado conectando con ${healthUrl}: ${err.message}`));
         } else {
           setTimeout(ping, 350);
         }
       });
-      req.setTimeout(2000, () => {
+      req.setTimeout(3000, () => {
         req.destroy();
       });
     }
@@ -71,7 +83,7 @@ function waitForServer(url, timeoutMs = 45000) {
 
 function ensureDatabase() {
   const userData = app.getPath('userData');
-  const userDbPath = path.join(userData, 'critiq.db');
+  const userDbPath = path.resolve(userData, 'critiq.db');
   fs.mkdirSync(userData, { recursive: true });
 
   if (!fs.existsSync(userDbPath)) {
@@ -134,6 +146,8 @@ async function startServer() {
 
   if (isProd) {
     const dbPath = ensureDatabase();
+    const databaseUrl = getPrismaDatabaseUrl(dbPath);
+    log(`Modo Producción. Base de datos: ${databaseUrl}`);
     log(`Modo Producción. Inicializando en ${appUrl}...`);
 
     const serverCandidates = [
@@ -157,7 +171,8 @@ async function startServer() {
       PORT: String(port),
       HOSTNAME: '127.0.0.1',
       NODE_ENV: 'production',
-      DATABASE_URL: `file:${dbPath}`,
+      DATABASE_URL: databaseUrl,
+      CRITIQ_USER_DATA: app.getPath('userData'),
     };
 
     serverProcess = spawn(process.execPath, [serverPath], {
@@ -199,7 +214,24 @@ async function startServer() {
   return appUrl;
 }
 
-function createWindow() {
+async function loadAppWithRetry(window, url, maxRetries = 10, delayMs = 600) {
+  for (let attempt = 1; attempt <= maxRetries; attempt++) {
+    try {
+      log(`Cargando interfaz en ventana (intento ${attempt}/${maxRetries}): ${url}`);
+      await window.loadURL(url);
+      log(`Interfaz cargada exitosamente en intento ${attempt}`);
+      return;
+    } catch (err) {
+      log(`Fallo al cargar URL (intento ${attempt}/${maxRetries}): ${err.message}`);
+      if (attempt === maxRetries) {
+        throw err;
+      }
+      await new Promise((r) => setTimeout(r, delayMs));
+    }
+  }
+}
+
+async function createWindow() {
   mainWindow = new BrowserWindow({
     width: 1280,
     height: 800,
@@ -215,11 +247,15 @@ function createWindow() {
     },
   });
 
+  mainWindow.webContents.on('did-fail-load', (event, errorCode, errorDescription, validatedURL, isMainFrame) => {
+    log(`[webContents] did-fail-load: code=${errorCode}, desc=${errorDescription}, url=${validatedURL}, isMainFrame=${isMainFrame}`);
+  });
+
   mainWindow.on('closed', () => {
     mainWindow = null;
   });
 
-  return mainWindow.loadURL(appUrl);
+  await loadAppWithRetry(mainWindow, appUrl);
 }
 
 async function bootstrap() {
