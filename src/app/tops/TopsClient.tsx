@@ -4,6 +4,7 @@ import { GameScatterPlot } from "@/components/GameScatterPlot";
 import { Film, Tv, Gamepad2, BookOpen, Music, Trophy } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { getColorForScore } from "@/lib/colors";
 
 export function TopsClient({ initialTab, movies, series, games, books, music }: any) {
   const router = useRouter();
@@ -28,12 +29,12 @@ export function TopsClient({ initialTab, movies, series, games, books, music }: 
   return (
     <div className="flex flex-col gap-8">
       {/* Cabecera */}
-      <div className="flex flex-col gap-2">
-        <h1 className="text-4xl font-black text-white flex items-center gap-3 drop-shadow-lg">
-          <Trophy className="text-amber-400 drop-shadow-md" size={40} />
+      <div className="rounded-3xl p-7 border border-amber-500/25 bg-gradient-to-br from-amber-950/25 via-slate-950/75 to-purple-950/25 flex flex-col gap-2">
+        <h1 className="text-4xl font-black flex items-center gap-3 drop-shadow-lg text-transparent bg-clip-text bg-gradient-to-r from-amber-200 via-yellow-300 to-orange-300">
+          <Trophy className="text-amber-400 drop-shadow-[0_0_12px_rgba(251,191,36,0.5)] shrink-0" size={38} />
           Salón de la Fama
         </h1>
-        <p className="text-neutral-400 text-lg">Tu ranking definitivo e histórico en todas las categorías.</p>
+        <p className="text-slate-300/90 text-lg">Tu ranking definitivo e histórico en todas las categorías.</p>
       </div>
 
       {/* Tabs */}
@@ -75,17 +76,24 @@ export function TopsClient({ initialTab, movies, series, games, books, music }: 
             const subtitle = mediaData.artist || mediaData.author || mediaData.director;
             const poster = mediaData.posterUrl ? (mediaData.posterUrl.startsWith('/') ? `https://image.tmdb.org/t/p/w300${mediaData.posterUrl}` : mediaData.posterUrl) : '';
             
+            const maxScore = currentTab.type === 'game' ? 1500 : 1000;
+            const scoreColor = getColorForScore(item.totalScore, maxScore);
+
             // Determinar estilo de la posición
-            let rankStyle = "text-neutral-500 bg-black/40";
-            if (index === 0) rankStyle = "text-yellow-400 bg-yellow-500/20 border border-yellow-500/50 shadow-[0_0_15px_rgba(250,204,21,0.5)]";
-            if (index === 1) rankStyle = "text-slate-300 bg-slate-400/20 border border-slate-400/50 shadow-[0_0_15px_rgba(148,163,184,0.3)]";
-            if (index === 2) rankStyle = "text-amber-600 bg-amber-700/20 border border-amber-700/50 shadow-[0_0_15px_rgba(180,83,9,0.3)]";
+            let rankStyle = "text-slate-300 bg-slate-900/80 border border-white/10";
+            if (index === 0) rankStyle = "text-yellow-300 bg-yellow-500/20 border border-yellow-400/60 shadow-[0_0_15px_rgba(250,204,21,0.45)]";
+            if (index === 1) rankStyle = "text-cyan-200 bg-cyan-500/20 border border-cyan-400/50 shadow-[0_0_14px_rgba(34,211,238,0.3)]";
+            if (index === 2) rankStyle = "text-orange-300 bg-orange-500/20 border border-orange-400/50 shadow-[0_0_14px_rgba(249,115,22,0.3)]";
 
             return (
               <Link 
                 href={`/rate/${ratingType}/${mediaId}`} 
                 key={item.id}
-                className="flex items-center gap-4 p-4 glass-card hover:bg-white/10 hover:scale-[1.01] transition-all group"
+                className="flex items-center gap-4 p-4 rounded-2xl border backdrop-blur-md hover:scale-[1.01] transition-all group"
+                style={{
+                  background: `linear-gradient(90deg, ${getColorForScore(item.totalScore, maxScore, 0.1)} 0%, rgba(10,14,26,0.78) 55%)`,
+                  borderColor: getColorForScore(item.totalScore, maxScore, 0.28),
+                }}
               >
                 {/* Posición */}
                 <div className={`w-12 h-12 flex-shrink-0 flex items-center justify-center rounded-xl font-black text-xl transition-all ${rankStyle}`}>
@@ -94,20 +102,20 @@ export function TopsClient({ initialTab, movies, series, games, books, music }: 
 
                 {/* Poster */}
                 {poster && (
-                  <img src={poster} alt={title} className={`w-16 shadow-lg object-cover rounded-md border border-white/10 ${currentTab.type === 'track' ? 'aspect-square' : currentTab.type === 'game' ? 'aspect-[3/4]' : 'aspect-[2/3]'}`} />
+                  <img src={poster} alt={title} className={`w-16 shadow-lg object-cover rounded-md border border-white/15 ${currentTab.type === 'track' ? 'aspect-square' : currentTab.type === 'game' ? 'aspect-[3/4]' : 'aspect-[2/3]'}`} />
                 )}
 
                 {/* Info */}
                 <div className="flex-1 min-w-0">
-                  <h3 className="text-xl font-bold text-white truncate">{title}</h3>
-                  {subtitle && <p className="text-sm text-neutral-400 truncate">{subtitle}</p>}
+                  <h3 className="text-xl font-bold text-white truncate group-hover:text-cyan-200 transition-colors">{title}</h3>
+                  {subtitle && <p className="text-sm text-slate-400 truncate">{subtitle}</p>}
                 </div>
 
-                {/* Puntaje (Diseño Nuevo Elegante) */}
+                {/* Puntaje (Coloreado dinámicamente con paleta Critiq) */}
                 <div className="flex flex-col items-end justify-center pr-4">
                   <div className="flex items-baseline gap-1">
-                    <span className={`text-4xl font-black ${currentTab.color} drop-shadow-md tracking-tighter`}>{item.totalScore}</span>
-                    <span className="text-xs text-neutral-500 font-bold uppercase tracking-widest">/ {currentTab.type === 'game' ? 1500 : 1000}</span>
+                    <span className="text-4xl font-black drop-shadow-md tracking-tighter" style={{ color: scoreColor }}>{item.totalScore}</span>
+                    <span className="text-xs text-slate-400 font-bold uppercase tracking-widest">/ {maxScore}</span>
                   </div>
                 </div>
               </Link>

@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { prisma } from "@/lib/prisma";
 import { Film, Tv, Gamepad2, Music, BookOpen, Star } from "lucide-react";
 import { VitrinaDorada } from "@/components/VitrinaDorada";
@@ -70,24 +71,24 @@ export default async function Home() {
   };
 
   const stats = [
-    { label: "Series", value: seriesCount, icon: Tv, colors: mediaColors.series },
-    { label: "Películas", value: moviesCount, icon: Film, colors: mediaColors.movies },
-    { label: "Música", value: musicCount, icon: Music, colors: mediaColors.music },
-    { label: "Videojuegos", value: gameCount, icon: Gamepad2, colors: mediaColors.games },
-    { label: "Libros", value: bookCount, icon: BookOpen, colors: mediaColors.books },
+    { label: "Series", href: "/series", value: seriesCount, icon: Tv, colors: mediaColors.series, cardGrad: "from-blue-500/15 via-slate-950/70 to-slate-950/60 border-blue-400/30 hover:border-blue-400/60" },
+    { label: "Películas", href: "/movies", value: moviesCount, icon: Film, colors: mediaColors.movies, cardGrad: "from-purple-500/15 via-slate-950/70 to-slate-950/60 border-purple-400/30 hover:border-purple-400/60" },
+    { label: "Música", href: "/music", value: musicCount, icon: Music, colors: mediaColors.music, cardGrad: "from-yellow-500/15 via-slate-950/70 to-slate-950/60 border-yellow-400/30 hover:border-yellow-400/60" },
+    { label: "Videojuegos", href: "/games", value: gameCount, icon: Gamepad2, colors: mediaColors.games, cardGrad: "from-green-500/15 via-slate-950/70 to-slate-950/60 border-green-400/30 hover:border-green-400/60" },
+    { label: "Libros", href: "/books", value: bookCount, icon: BookOpen, colors: mediaColors.books, cardGrad: "from-orange-500/15 via-slate-950/70 to-slate-950/60 border-orange-400/30 hover:border-orange-400/60" },
   ];
 
   return (
     <div className="space-y-12 animate-fade-in">
       
       {/* Hero Header */}
-      <section className="relative glass-card p-10 overflow-hidden group">
-        <div className="absolute inset-0 bg-gradient-to-br from-purple-500/10 via-transparent to-blue-500/10 opacity-50 group-hover:opacity-100 transition-opacity duration-700" />
+      <section className="relative rounded-3xl p-10 overflow-hidden group border border-purple-500/25 bg-gradient-to-br from-cyan-950/30 via-purple-950/25 to-slate-950/80 shadow-2xl">
+        <div className="absolute inset-0 bg-gradient-to-br from-purple-500/15 via-cyan-500/5 to-blue-500/15 opacity-60 group-hover:opacity-100 transition-opacity duration-700" />
         <div className="relative z-10">
-          <h1 className="text-4xl lg:text-5xl font-black text-transparent bg-clip-text bg-gradient-to-r from-white to-white/60 mb-4 tracking-tight">
+          <h1 className="text-4xl lg:text-5xl font-black text-transparent bg-clip-text bg-gradient-to-r from-cyan-200 via-white to-purple-300 mb-4 tracking-tight">
             Tu Universo Digital
           </h1>
-          <p className="text-lg text-neutral-400 max-w-2xl leading-relaxed">
+          <p className="text-lg text-slate-300/90 max-w-2xl leading-relaxed">
             Explora, valora y cataloga todas las experiencias de entretenimiento que consumes. El ranking definitivo creado 100% por ti.
           </p>
         </div>
@@ -95,31 +96,31 @@ export default async function Home() {
 
       
       {/* Panel de Estadísticas Globales (Fase 8) */}
-      <section className="glass-card p-8 rounded-3xl border border-white/10 relative overflow-hidden">
-        <div className="absolute top-0 right-0 w-64 h-64 bg-gradient-to-br from-blue-500/20 to-purple-500/20 blur-3xl -z-10" />
-        <h2 className="text-2xl font-black text-white mb-6 flex items-center gap-2">
-          <Star className="text-yellow-400" /> Mi Vida en Estadísticas
+      <section className="glass-card p-8 rounded-3xl border border-indigo-500/25 relative overflow-hidden">
+        <div className="absolute top-0 right-0 w-72 h-72 bg-gradient-to-br from-cyan-500/15 to-purple-500/20 blur-3xl -z-10" />
+        <h2 className="text-2xl font-black text-transparent bg-clip-text bg-gradient-to-r from-amber-200 via-white to-cyan-200 mb-6 flex items-center gap-2.5">
+          <Star className="text-yellow-400 shrink-0" /> Mi Vida en Estadísticas
         </h2>
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-6">
-          <div className="bg-black/40 p-5 rounded-2xl border border-white/5">
-            <p className="text-neutral-400 text-sm font-bold uppercase mb-1 tracking-wider">Horas de Juego</p>
-            <p className="text-3xl font-black text-green-400">{gameStats._sum.playtimeHours?.toFixed(1) || 0} <span className="text-lg text-neutral-500">h</span></p>
-            <p className="text-xs text-neutral-500 mt-2">Promedio: {gameStats._avg.totalScore?.toFixed(0) || 0}/1500 pts</p>
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-5">
+          <div className="bg-gradient-to-br from-green-500/15 to-slate-950/75 p-5 rounded-2xl border border-green-400/30">
+            <p className="text-green-300/90 text-xs font-bold uppercase mb-1 tracking-wider">Horas de Juego</p>
+            <p className="text-3xl font-black text-green-400">{gameStats._sum.playtimeHours?.toFixed(1) || 0} <span className="text-lg text-green-300/60">h</span></p>
+            <p className="text-xs text-slate-400 mt-2">Promedio: <span className="text-green-300 font-semibold">{gameStats._avg.totalScore?.toFixed(0) || 0}</span>/1500 pts</p>
           </div>
-          <div className="bg-black/40 p-5 rounded-2xl border border-white/5">
-            <p className="text-neutral-400 text-sm font-bold uppercase mb-1 tracking-wider">Páginas Leídas</p>
+          <div className="bg-gradient-to-br from-orange-500/15 to-slate-950/75 p-5 rounded-2xl border border-orange-400/30">
+            <p className="text-orange-300/90 text-xs font-bold uppercase mb-1 tracking-wider">Páginas Leídas</p>
             <p className="text-3xl font-black text-orange-400">{bookStats._sum.totalPages || 0}</p>
-            <p className="text-xs text-neutral-500 mt-2">Promedio: {bookStats._avg.totalScore?.toFixed(0) || 0}/1000 pts</p>
+            <p className="text-xs text-slate-400 mt-2">Promedio: <span className="text-orange-300 font-semibold">{bookStats._avg.totalScore?.toFixed(0) || 0}</span>/1000 pts</p>
           </div>
-          <div className="bg-black/40 p-5 rounded-2xl border border-white/5">
-            <p className="text-neutral-400 text-sm font-bold uppercase mb-1 tracking-wider">Días de Binge (Series)</p>
+          <div className="bg-gradient-to-br from-blue-500/15 to-slate-950/75 p-5 rounded-2xl border border-blue-400/30">
+            <p className="text-blue-300/90 text-xs font-bold uppercase mb-1 tracking-wider">Días de Binge (Series)</p>
             <p className="text-3xl font-black text-blue-400">{seriesStats._sum.bingeDays || 0}</p>
-            <p className="text-xs text-neutral-500 mt-2">Promedio: {seriesStats._avg.totalScore?.toFixed(0) || 0}/1000 pts</p>
+            <p className="text-xs text-slate-400 mt-2">Promedio: <span className="text-blue-300 font-semibold">{seriesStats._avg.totalScore?.toFixed(0) || 0}</span>/1000 pts</p>
           </div>
-          <div className="bg-black/40 p-5 rounded-2xl border border-white/5">
-            <p className="text-neutral-400 text-sm font-bold uppercase mb-1 tracking-wider">Promedio Películas</p>
+          <div className="bg-gradient-to-br from-purple-500/15 to-slate-950/75 p-5 rounded-2xl border border-purple-400/30">
+            <p className="text-purple-300/90 text-xs font-bold uppercase mb-1 tracking-wider">Promedio Películas</p>
             <p className="text-3xl font-black text-purple-400">{movieStats._avg.totalScore?.toFixed(0) || 0}</p>
-            <p className="text-xs text-neutral-500 mt-2">Score Global (0-1000)</p>
+            <p className="text-xs text-slate-400 mt-2">Score Global (0-1000)</p>
           </div>
         </div>
       </section>
@@ -129,13 +130,13 @@ export default async function Home() {
         {stats.map((stat, i) => {
           const Icon = stat.icon;
           return (
-            <div key={i} className="glass p-6 rounded-2xl hover:scale-105 hover:-translate-y-1 transition-all duration-300 border border-white/5 shadow-xl group">
-              <div className={`w-12 h-12 rounded-xl ${stat.colors.bg} flex items-center justify-center mb-4 group-hover:scale-110 transition-transform`}>
+            <Link key={i} href={stat.href} className={`bg-gradient-to-br ${stat.cardGrad} backdrop-blur-xl p-6 rounded-2xl hover:scale-105 hover:-translate-y-1 transition-all duration-300 border shadow-xl group block`}>
+              <div className={`w-12 h-12 rounded-xl ${stat.colors.bg} border ${stat.colors.border}/40 flex items-center justify-center mb-4 group-hover:scale-110 transition-transform`}>
                 <Icon className={stat.colors.text} size={24} />
               </div>
               <h3 className="text-3xl font-black text-white mb-1">{stat.value}</h3>
-              <p className="text-sm text-neutral-500 font-medium uppercase tracking-wider">{stat.label}</p>
-            </div>
+              <p className={`text-sm ${stat.colors.text} opacity-85 font-bold uppercase tracking-wider`}>{stat.label}</p>
+            </Link>
           )
         })}
       </section>

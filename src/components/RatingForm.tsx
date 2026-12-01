@@ -1,10 +1,11 @@
 "use client";
 
 import { useState } from "react";
-import { Loader2, Award, Trophy, Crown } from "lucide-react";
+import { Loader2, Award, Trophy, Crown, Trash2, AlertTriangle } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { saveRating } from "@/app/actions/ratings";
+import { saveRating, deleteRating } from "@/app/actions/ratings";
 import { MediaType, getCategoriesForType, getMaxScoreForType, getMediaTheme } from "@/lib/categories";
+import { getColorForScore } from "@/lib/colors";
 import { RatingVisualization } from "./rating/RatingVisualization";
 import { ExtendedStatsSection } from "./rating/ExtendedStatsSection";
 
@@ -35,6 +36,10 @@ export function RatingForm({ type, mediaId, mediaData, initialData }: RatingForm
   const [review, setReview] = useState(initialData?.review || "");
   const [isSaving, setIsSaving] = useState(false);
   const [isSuccess, setIsSuccess] = useState(false);
+  const [hasExistingRating, setHasExistingRating] = useState(Boolean(initialData));
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [isDeleting, setIsDeleting] = useState(false);
+  const [isDeleted, setIsDeleted] = useState(false);
 
   const [extendedStats, setExtendedStats] = useState<any>({
     status: initialData?.status || "Completado",
@@ -51,7 +56,7 @@ export function RatingForm({ type, mediaId, mediaData, initialData }: RatingForm
     difficulty: initialData?.difficulty_meta || initialData?.difficulty || "",
     achievementsPct: initialData?.achievementsPct ?? "",
     playCount: initialData?.playCount ?? "",
-    bpm: initialData?.bpm ?? "",
+    bpm: initialData?.bpm ?? (type === 'track' && mediaData?.bpm ? mediaData.bpm : ""),
     valence: initialData?.valence || "",
     discoveryMonth: initialData?.discoveryMonth ? new Date(initialData.discoveryMonth).toISOString().split('T')[0] : "",
     totalPages: initialData?.totalPages ?? "",
@@ -71,8 +76,11 @@ export function RatingForm({ type, mediaId, mediaData, initialData }: RatingForm
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
     setIsSaving(true);
+    setIsDeleted(false);
+    setConfirmDelete(false);
     try {
       await saveRating(type, mediaData, scores, { ...extendedStats, review });
+      setHasExistingRating(true);
       setIsSuccess(true);
       router.refresh();
       setTimeout(() => setIsSaving(false), 500);
@@ -81,6 +89,51 @@ export function RatingForm({ type, mediaId, mediaData, initialData }: RatingForm
       console.error(err);
       setIsSaving(false);
       alert("Hubo un error al guardar.");
+    }
+  };
+
+  const handleDelete = async () => {
+    setIsDeleting(true);
+    try {
+      await deleteRating(type, mediaId, mediaData);
+      setHasExistingRating(false);
+      setConfirmDelete(false);
+      setIsSuccess(false);
+      setIsDeleted(true);
+      setScores(
+        categories.reduce((acc, cat) => ({ ...acc, [cat.id]: Math.floor(cat.max / 2) }), {})
+      );
+      setReview("");
+      setExtendedStats({
+        status: "Completado",
+        startDate: "",
+        endDate: "",
+        replayCount: 0,
+        bingeDays: "",
+        viewingMedium: "",
+        dropPoint: "",
+        companions: "",
+        playtimeHours: "",
+        completionTier: "",
+        platform: "",
+        difficulty: "",
+        achievementsPct: "",
+        playCount: "",
+        bpm: type === 'track' && mediaData?.bpm ? mediaData.bpm : "",
+        valence: "",
+        discoveryMonth: "",
+        totalPages: "",
+        pagesPerDay: "",
+        bookFormat: "",
+        language: "",
+      });
+      router.refresh();
+      setTimeout(() => setIsDeleted(false), 4000);
+    } catch (err) {
+      console.error(err);
+      alert("Hubo un error al eliminar la valoración.");
+    } finally {
+      setIsDeleting(false);
     }
   };
 
@@ -119,14 +172,22 @@ export function RatingForm({ type, mediaId, mediaData, initialData }: RatingForm
   };
 
   const medal = type === 'game' ? getMedalStyles(extendedStats.completionTier) : null;
+  const liveScoreColor = getColorForScore(totalScore, maxScore);
 
   return (
-    <form onSubmit={handleSave} className="glass-card p-8 flex flex-col gap-8">
+    <form
+      onSubmit={handleSave}
+      className="glass-card p-8 flex flex-col gap-8 border"
+      style={{
+        borderColor: `${colorHex}40`,
+        background: `linear-gradient(155deg, ${colorHex}12 0%, rgba(10,14,28,0.85) 45%, rgba(6,8,18,0.9) 100%)`,
+      }}
+    >
       {/* Marcador Total */}
       <div className="flex items-center justify-between border-b border-white/10 pb-8">
         <div>
-          <h3 className="text-xl font-bold text-neutral-300">Puntaje Final</h3>
-          <p className="text-sm text-neutral-500">Calculado automáticamente</p>
+          <h3 className="text-xl font-bold text-slate-200">Puntaje Final</h3>
+          <p className="text-sm text-slate-400">Calculado automáticamente</p>
         </div>
 
         {/* Medalla de Completismo (Juegos) */}
@@ -146,10 +207,13 @@ export function RatingForm({ type, mediaId, mediaData, initialData }: RatingForm
         )}
 
         <div className="text-right">
-          <span className="text-6xl font-black text-transparent bg-clip-text bg-gradient-to-r from-white to-neutral-400">
+          <span
+            className="text-6xl font-black font-mono transition-colors duration-300"
+            style={{ color: liveScoreColor, textShadow: `0 0 28px ${getColorForScore(totalScore, maxScore, 0.35)}` }}
+          >
             {totalScore}
           </span>
-          <span className="text-2xl text-neutral-500 font-bold">/{maxScore}</span>
+          <span className="text-2xl text-slate-400 font-bold">/{maxScore}</span>
         </div>
       </div>
 
@@ -157,24 +221,30 @@ export function RatingForm({ type, mediaId, mediaData, initialData }: RatingForm
       <div className="flex flex-col xl:flex-row gap-8 items-center xl:items-stretch">
         {/* Sliders de Categorías */}
         <div className="flex-1 grid grid-cols-1 md:grid-cols-2 gap-x-12 gap-y-8 w-full">
-          {categories.map((cat) => (
-            <div key={cat.id} className="flex flex-col gap-3">
-              <div className="flex justify-between items-center">
-                <label className="text-white font-medium">{cat.label}</label>
-                <span className="bg-white/10 px-3 py-1 rounded-lg text-sm font-bold font-mono text-white">
-                  {scores[cat.id]} <span className="text-neutral-500 text-xs">/ {cat.max}</span>
-                </span>
+          {categories.map((cat) => {
+            const catColor = getColorForScore(scores[cat.id], cat.max);
+            return (
+              <div key={cat.id} className="flex flex-col gap-3">
+                <div className="flex justify-between items-center">
+                  <label className="text-slate-100 font-semibold">{cat.label}</label>
+                  <span
+                    className="px-3 py-1 rounded-lg text-sm font-bold font-mono border bg-slate-950/70"
+                    style={{ color: catColor, borderColor: getColorForScore(scores[cat.id], cat.max, 0.45) }}
+                  >
+                    {scores[cat.id]} <span className="text-slate-400 text-xs">/ {cat.max}</span>
+                  </span>
+                </div>
+                <input
+                  type="range"
+                  min="0"
+                  max={cat.max}
+                  value={scores[cat.id]}
+                  onChange={(e) => handleScoreChange(cat.id, parseInt(e.target.value))}
+                  className={`w-full ${accentColor} h-2 bg-slate-800 rounded-lg appearance-none cursor-pointer`}
+                />
               </div>
-              <input
-                type="range"
-                min="0"
-                max={cat.max}
-                value={scores[cat.id]}
-                onChange={(e) => handleScoreChange(cat.id, parseInt(e.target.value))}
-                className={`w-full ${accentColor} h-2 bg-neutral-800 rounded-lg appearance-none cursor-pointer`}
-              />
-            </div>
-          ))}
+            );
+          })}
         </div>
 
         {/* Componente Modular de Gráfico (Radar o Heartbeat) */}
@@ -212,13 +282,61 @@ export function RatingForm({ type, mediaId, mediaData, initialData }: RatingForm
         </div>
       )}
 
-      <button
-        type="submit"
-        disabled={isSaving}
-        className={`w-full py-5 rounded-2xl bg-gradient-to-r ${buttonColor} text-white font-bold text-lg hover:shadow-lg hover:-translate-y-1 transition-all flex items-center justify-center disabled:opacity-50 disabled:cursor-not-allowed`}
-      >
-        {isSaving ? <Loader2 className="animate-spin" /> : "Guardar Valoración"}
-      </button>
+      {isDeleted && (
+        <div className="mt-4 p-4 rounded-xl bg-amber-500/15 border border-amber-500/40 text-amber-300 text-center font-bold">
+          Valoración eliminada correctamente.
+        </div>
+      )}
+
+      <div className="flex flex-col gap-3">
+        <button
+          type="submit"
+          disabled={isSaving || isDeleting}
+          className={`w-full py-5 rounded-2xl bg-gradient-to-r ${buttonColor} text-white font-bold text-lg hover:shadow-lg hover:-translate-y-1 transition-all flex items-center justify-center disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer`}
+        >
+          {isSaving ? <Loader2 className="animate-spin" /> : hasExistingRating ? "Actualizar Valoración" : "Guardar Valoración"}
+        </button>
+
+        {hasExistingRating && !confirmDelete && (
+          <button
+            type="button"
+            onClick={() => setConfirmDelete(true)}
+            disabled={isSaving || isDeleting}
+            className="w-full py-3.5 rounded-2xl bg-red-500/10 hover:bg-red-500/20 border border-red-500/30 text-red-400 hover:text-red-300 font-semibold text-sm transition-all flex items-center justify-center gap-2 disabled:opacity-50 cursor-pointer"
+          >
+            <Trash2 size={16} />
+            Eliminar Valoración
+          </button>
+        )}
+
+        {hasExistingRating && confirmDelete && (
+          <div className="p-4 rounded-2xl bg-red-950/40 border border-red-500/40 flex flex-col sm:flex-row items-center justify-between gap-4 animate-in fade-in duration-200">
+            <div className="flex items-center gap-3 text-red-200 text-sm">
+              <AlertTriangle size={20} className="text-red-400 shrink-0" />
+              <span>¿Seguro que quieres eliminar esta valoración? Se quitará de tus rankings y estadísticas.</span>
+            </div>
+            <div className="flex items-center gap-2 shrink-0 w-full sm:w-auto">
+              <button
+                type="button"
+                onClick={() => setConfirmDelete(false)}
+                disabled={isDeleting}
+                className="flex-1 sm:flex-initial px-4 py-2 rounded-xl bg-white/10 hover:bg-white/15 text-neutral-200 text-sm font-semibold transition-colors cursor-pointer"
+              >
+                Cancelar
+              </button>
+              <button
+                type="button"
+                onClick={handleDelete}
+                disabled={isDeleting}
+                className="flex-1 sm:flex-initial px-4 py-2 rounded-xl bg-red-600 hover:bg-red-500 text-white text-sm font-bold transition-colors flex items-center justify-center gap-2 disabled:opacity-50 cursor-pointer"
+              >
+                {isDeleting ? <Loader2 size={16} className="animate-spin" /> : <Trash2 size={16} />}
+                Sí, eliminar
+              </button>
+            </div>
+          </div>
+        )}
+      </div>
     </form>
   );
 }

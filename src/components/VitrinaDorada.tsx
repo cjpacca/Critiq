@@ -102,7 +102,7 @@ export function VitrinaDorada({ categories }: { categories: VitrinaCategory[] })
                 {/* Botón Ver Todos */}
                 <Link 
                   href={`/tops?tab=${cat.id}`}
-                  className={`mt-6 w-full py-3 rounded-xl border border-white/5 bg-white/5 hover:bg-white/10 transition-colors text-center text-sm font-bold text-neutral-400 hover:text-white`}
+                  className={`mt-6 w-full py-3 rounded-xl border ${cat.color.border}/35 ${cat.color.bg} hover:brightness-125 transition-all text-center text-sm font-bold ${cat.color.text}`}
                 >
                   Ver ranking completo
                 </Link>

@@ -8,6 +8,7 @@ import { RatingForm } from "@/components/RatingForm";
 import { WikidataTags } from "@/components/WikidataTags";
 import { CommunityStatsPanel } from "@/components/CommunityStatsPanel";
 import { CastCrew } from "@/components/CastCrew";
+import { getMediaTheme, type MediaType } from "@/lib/categories";
 
 export default async function RatePage({ params }: { params: Promise<{ type: string, id: string }> }) {
   const { type, id } = await params;
@@ -19,8 +20,6 @@ export default async function RatePage({ params }: { params: Promise<{ type: str
   let description = "";
 
   let tags: string[] = [];
-  const communityStats = await getCommunityStatsDetailed(type, id);
-  const userRating = await getUserRating(type as any, id);
 
   function parseRawMetadata(raw: any) {
     if (!raw) return {};
@@ -42,6 +41,7 @@ export default async function RatePage({ params }: { params: Promise<{ type: str
     description = `Canción de ${media.artists?.map((a:any) => a.name).join(', ')}. Pertenece al álbum "${media.album?.name}".`;
     if (media.album?.name) tags.push(media.album.name);
     if (media.duration_ms) tags.push(`${Math.floor(media.duration_ms / 60000)}:${((media.duration_ms % 60000) / 1000).toFixed(0).padStart(2, '0')}`);
+    if (media.bpm) tags.push(`${media.bpm} BPM`);
   } else if (type === 'album') {
     media = await getAlbumTracks(id);
     posterUrl = media.posterUrl || "";
@@ -78,27 +78,48 @@ export default async function RatePage({ params }: { params: Promise<{ type: str
     if (media.number_of_seasons) tags.push(`${media.number_of_seasons} Temporadas`);
   }
 
+  const [communityStats, userRating] = await Promise.all([
+    getCommunityStatsDetailed(type, id, media),
+    getUserRating(type as any, id, media),
+  ]);
+
+  const { colorHex } = getMediaTheme((['movie', 'tv', 'track', 'book', 'game', 'album'].includes(type) ? type : 'movie') as MediaType);
+
   return (
     <div className="animate-in fade-in duration-700">
       <div className="flex flex-col md:flex-row gap-8 mt-4">
         {/* Póster e Info de la obra */}
         <div className="w-full md:w-1/3 xl:w-1/4">
-          <div className="glass-card p-4 sticky top-8">
+          <div
+            className="glass-card p-4 sticky top-8 border"
+            style={{
+              borderColor: `${colorHex}45`,
+              background: `linear-gradient(165deg, ${colorHex}18 0%, rgba(10,14,28,0.88) 45%)`,
+            }}
+          >
             <img 
               src={posterUrl} 
               alt={title}
-              className={`w-full rounded-xl shadow-2xl mb-6 object-cover ${type === 'track' ? 'aspect-square' : type === 'book' ? 'aspect-[2/3]' : type === 'game' ? 'aspect-[3/4]' : ''}`}
+              className={`w-full rounded-xl shadow-2xl mb-6 object-cover border border-white/10 ${type === 'track' ? 'aspect-square' : type === 'book' ? 'aspect-[2/3]' : type === 'game' ? 'aspect-[3/4]' : ''}`}
             />
             <h1 className="text-3xl font-bold text-white mb-2 leading-tight">
               {title}
             </h1>
-            <p className="text-neutral-400 text-sm mb-4">
-              {year} • {type === 'movie' ? 'Película' : type === 'tv' ? 'Serie' : type === 'book' ? 'Libro' : type === 'game' ? 'Videojuego' : 'Canción'}
+            <p className="text-sm mb-4 font-semibold" style={{ color: colorHex }}>
+              {year} • {type === 'movie' ? 'Película' : type === 'tv' ? 'Serie' : type === 'book' ? 'Libro' : type === 'game' ? 'Videojuego' : type === 'album' ? 'Álbum' : 'Canción'}
             </p>
             {tags.length > 0 && (
               <div className="flex flex-wrap gap-2 mb-6">
                 {tags.map((tag, i) => (
-                  <span key={i} className="px-3 py-1 bg-white/5 border border-white/10 rounded-full text-xs text-neutral-300 font-medium">
+                  <span
+                    key={i}
+                    className="px-3 py-1 rounded-full text-xs font-semibold border"
+                    style={{
+                      backgroundColor: `${colorHex}1a`,
+                      borderColor: `${colorHex}45`,
+                      color: '#f1f5f9',
+                    }}
+                  >
                     {tag}
                   </span>
                 ))}

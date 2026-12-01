@@ -1,7 +1,29 @@
 
 "use server";
 
+import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
+import { buildMusicMatchKey } from "@/lib/musicMatch";
+
+async function findMusicByExternalOrMatch(
+  externalId: string,
+  title?: string,
+  artist?: string,
+  musicType: "track" | "album" = "track"
+) {
+  const exact = await prisma.music.findUnique({ where: { externalId } });
+  if (exact) return exact;
+
+  const targetKey = buildMusicMatchKey(title, artist);
+  if (!targetKey) return null;
+
+  const candidates = await prisma.music.findMany({
+    where: { type: musicType },
+    select: { id: true, externalId: true, title: true, artist: true, posterUrl: true, releaseDate: true, raw_metadata: true, type: true },
+  });
+
+  return candidates.find((c) => buildMusicMatchKey(c.title, c.artist) === targetKey) || null;
+}
 
 export async function saveRating(type: 'movie' | 'tv' | 'track' | 'book' | 'game', mediaData: any, scores: Record<string, number>, extendedStats: any = {}) {
   try {
@@ -19,6 +41,7 @@ export async function saveRating(type: 'movie' | 'tv' | 'track' | 'book' | 'game
       startDate: extendedStats.startDate ? new Date(extendedStats.startDate) : null,
       endDate: extendedStats.endDate ? new Date(extendedStats.endDate) : null,
       replayCount: extendedStats.replayCount ? parseInt(extendedStats.replayCount) : 0,
+      review: extendedStats.review || null,
     };
 
     if (type === 'movie') {
@@ -101,19 +124,47 @@ export async function saveRating(type: 'movie' | 'tv' | 'track' | 'book' | 'game
         }
       } catch (e) {}
 
-      const music = await prisma.music.upsert({
-        where: { externalId: String(mediaData.id) },
-        update: {},
-        create: {
-          externalId: String(mediaData.id),
-          title: mediaData.name || "Unknown Track",
-          type: 'track',
-          artist: mediaData.artists?.[0]?.name || "Unknown Artist",
-          posterUrl: mediaData.album?.images?.[0]?.url || "",
-          releaseDate: releaseDateParsed,
-          raw_metadata: mediaData ? JSON.stringify(mediaData) : null
-        }
-      });
+      const incomingExternalId = String(mediaData.id);
+      const incomingTitle = mediaData.name || "Unknown Track";
+      const incomingArtist = mediaData.artists?.[0]?.name || "Unknown Artist";
+      const incomingPoster = mediaData.album?.images?.[0]?.url || "";
+
+      // Buscar primero por externalId exacto o por coincidencia normalizada (sincronización automática iTunes -> Deezer sin duplicar)
+      const existingMusic = await findMusicByExternalOrMatch(
+        incomingExternalId,
+        incomingTitle,
+        incomingArtist,
+        "track"
+      );
+
+      let music;
+      if (existingMusic) {
+        const shouldMigrateId =
+          existingMusic.externalId !== incomingExternalId &&
+          incomingExternalId.startsWith("dz_");
+
+        music = await prisma.music.update({
+          where: { id: existingMusic.id },
+          data: {
+            ...(shouldMigrateId ? { externalId: incomingExternalId } : {}),
+            posterUrl: incomingPoster || existingMusic.posterUrl,
+            releaseDate: releaseDateParsed || existingMusic.releaseDate,
+            raw_metadata: mediaData ? JSON.stringify(mediaData) : existingMusic.raw_metadata,
+          },
+        });
+      } else {
+        music = await prisma.music.create({
+          data: {
+            externalId: incomingExternalId,
+            title: incomingTitle,
+            type: 'track',
+            artist: incomingArtist,
+            posterUrl: incomingPoster,
+            releaseDate: releaseDateParsed,
+            raw_metadata: mediaData ? JSON.stringify(mediaData) : null
+          }
+        });
+      }
 
       const trackPayload = {
         impactoEmocional: scores.impactoEmocional || 0,
@@ -222,10 +273,88 @@ export async function saveRating(type: 'movie' | 'tv' | 'track' | 'book' | 'game
       });
     }
 
+    revalidatePath("/");
+    revalidatePath("/tops");
+    const moduleMap: Record<string, string> = {
+      movie: "/movies",
+      tv: "/series",
+      track: "/music",
+      book: "/books",
+      game: "/games",
+    };
+    if (moduleMap[type]) revalidatePath(moduleMap[type]);
+
     return { success: true };
   } catch (e: any) { 
     console.error("SAVE ERROR:", e); 
     throw new Error(e.message || String(e)); 
+  }
+}
+
+export async function deleteRating(
+  type: 'movie' | 'tv' | 'track' | 'book' | 'game',
+  mediaId: string,
+  mediaData?: any
+) {
+  try {
+    const user = await prisma.user.findFirst();
+    if (!user) return { success: false, deleted: 0 };
+
+    let deleted = 0;
+
+    if (type === 'movie') {
+      const media = await prisma.movie.findUnique({ where: { tmdbId: parseInt(mediaId) } });
+      if (media) {
+        const res = await prisma.movieRating.deleteMany({ where: { userId: user.id, movieId: media.id } });
+        deleted = res.count;
+      }
+    } else if (type === 'tv') {
+      const media = await prisma.series.findUnique({ where: { tmdbId: parseInt(mediaId) } });
+      if (media) {
+        const res = await prisma.seriesRating.deleteMany({ where: { userId: user.id, seriesId: media.id } });
+        deleted = res.count;
+      }
+    } else if (type === 'game') {
+      const media = await prisma.game.findUnique({ where: { externalId: mediaId } });
+      if (media) {
+        const res = await prisma.gameRating.deleteMany({ where: { userId: user.id, gameId: media.id } });
+        deleted = res.count;
+      }
+    } else if (type === 'book') {
+      const media = await prisma.book.findUnique({ where: { externalId: mediaId } });
+      if (media) {
+        const res = await prisma.bookRating.deleteMany({ where: { userId: user.id, bookId: media.id } });
+        deleted = res.count;
+      }
+    } else if (type === 'track') {
+      const media = await findMusicByExternalOrMatch(
+        mediaId,
+        mediaData?.name,
+        mediaData?.artists?.[0]?.name,
+        "track"
+      );
+      if (media) {
+        const res = await prisma.musicRating.deleteMany({ where: { userId: user.id, musicId: media.id } });
+        deleted = res.count;
+      }
+    }
+
+    revalidatePath("/");
+    revalidatePath("/tops");
+    const moduleMap: Record<string, string> = {
+      movie: "/movies",
+      tv: "/series",
+      track: "/music",
+      book: "/books",
+      game: "/games",
+    };
+    if (moduleMap[type]) revalidatePath(moduleMap[type]);
+    revalidatePath(`/rate/${type}/${mediaId}`);
+
+    return { success: true, deleted };
+  } catch (e: any) {
+    console.error("DELETE ERROR:", e);
+    throw new Error(e.message || String(e));
   }
 }
 
@@ -283,7 +412,7 @@ export async function getCommunityStats(type: string, id: string) {
   }
 }
 
-export async function getCommunityStatsDetailed(type: string, id: string) {
+export async function getCommunityStatsDetailed(type: string, id: string, mediaData?: any) {
   try {
     let advanced = {};
     if (type === 'game') {
@@ -384,6 +513,20 @@ export async function getCommunityStatsDetailed(type: string, id: string) {
         topFormat: formats.length > 0 ? formats[0].bookFormat : 'N/A'
       };
       return { base: stats, advanced };
+    } else if (type === 'track') {
+      const track = await findMusicByExternalOrMatch(
+        id,
+        mediaData?.name,
+        mediaData?.artists?.[0]?.name,
+        "track"
+      );
+      if (!track) return null;
+      const stats = await prisma.musicRating.aggregate({
+        where: { musicId: track.id },
+        _avg: { totalScore: true, playCount: true, bpm: true },
+        _count: { id: true }
+      });
+      return stats._count.id > 0 ? { base: stats, advanced: {} } : null;
     }
     return null;
   } catch(e) {
@@ -393,7 +536,7 @@ export async function getCommunityStatsDetailed(type: string, id: string) {
 }
 
 
-export async function getUserRating(type: 'movie' | 'tv' | 'track' | 'book' | 'game', mediaId: string) {
+export async function getUserRating(type: 'movie' | 'tv' | 'track' | 'book' | 'game', mediaId: string, mediaData?: any) {
   const user = await prisma.user.findFirst();
   if (!user) return null;
 
@@ -425,7 +568,12 @@ export async function getUserRating(type: 'movie' | 'tv' | 'track' | 'book' | 'g
     return prisma.bookRating.findFirst({ where: { userId: user.id, bookId: media.id } });
   }
   if (type === 'track') {
-    const media = await prisma.music.findUnique({ where: { externalId: mediaId } });
+    const media = await findMusicByExternalOrMatch(
+      mediaId,
+      mediaData?.name,
+      mediaData?.artists?.[0]?.name,
+      "track"
+    );
     if (!media) return null;
     return prisma.musicRating.findFirst({ where: { userId: user.id, musicId: media.id } });
   }

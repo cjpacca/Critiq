@@ -5,15 +5,26 @@ const path = require('path');
 const net = require('net');
 const http = require('http');
 
-// En Linux (Ubuntu 24.04+ con AppArmor o entornos sin namespace unprivileged),
-// no-sandbox asegura que el binario inicie con doble clic sin fallos silenciosos.
-if (process.platform === 'linux') {
-  app.commandLine.appendSwitch('no-sandbox');
+// Evitar instancias duplicadas que compitan por el mismo puerto o servidor
+const gotTheLock = app.requestSingleInstanceLock();
+if (!gotTheLock) {
+  app.quit();
 }
 
 let mainWindow = null;
 let serverProcess = null;
 let appUrl = 'http://127.0.0.1:3000';
+
+app.on('second-instance', () => {
+  if (mainWindow) {
+    if (mainWindow.isMinimized()) mainWindow.restore();
+    mainWindow.focus();
+  }
+});
+
+app.on('child-process-gone', (_event, details) => {
+  log(`[app] child-process-gone: type=${details.type}, reason=${details.reason}, exitCode=${details.exitCode}, name=${details.name || ''}`);
+});
 
 function log(message) {
   const line = `[${new Date().toISOString()}] ${message}`;
@@ -251,6 +262,18 @@ async function createWindow() {
     log(`[webContents] did-fail-load: code=${errorCode}, desc=${errorDescription}, url=${validatedURL}, isMainFrame=${isMainFrame}`);
   });
 
+  mainWindow.webContents.on('did-fail-provisional-load', (event, errorCode, errorDescription, validatedURL, isMainFrame) => {
+    log(`[webContents] did-fail-provisional-load: code=${errorCode}, desc=${errorDescription}, url=${validatedURL}, isMainFrame=${isMainFrame}`);
+  });
+
+  mainWindow.webContents.on('render-process-gone', (_event, details) => {
+    log(`[webContents] render-process-gone: reason=${details.reason}, exitCode=${details.exitCode}`);
+  });
+
+  mainWindow.webContents.on('did-finish-load', () => {
+    log(`[webContents] did-finish-load: ${mainWindow && !mainWindow.isDestroyed() ? mainWindow.webContents.getURL() : ''}`);
+  });
+
   mainWindow.on('closed', () => {
     mainWindow = null;
   });
@@ -285,7 +308,9 @@ async function bootstrap() {
   }
 }
 
-app.on('ready', bootstrap);
+if (gotTheLock) {
+  app.on('ready', bootstrap);
+}
 
 app.on('window-all-closed', () => {
   stopServer();
