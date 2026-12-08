@@ -5,17 +5,22 @@ import type { CategoryScoreEntry } from "@/lib/arena";
 /**
  * Obtiene (o crea si la BD está vacía) el usuario local principal de Critiq.
  */
-export async function getLocalUserId(): Promise<string> {
-  let user = await prisma.user.findFirst();
+export async function getLocalUser() {
+  let user = await prisma.user.findFirst({ orderBy: { createdAt: "asc" } });
   if (!user) {
     user = await prisma.user.create({
       data: {
         name: "Usuario Local",
-        username: "local_user",
+        username: "CritiqAdmin",
         email: "local@critiq.app",
       },
     });
   }
+  return user;
+}
+
+export async function getLocalUserId(): Promise<string> {
+  const user = await getLocalUser();
   return user.id;
 }
 

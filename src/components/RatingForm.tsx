@@ -10,7 +10,7 @@ import { RatingVisualization } from "./rating/RatingVisualization";
 import { ExtendedStatsSection } from "./rating/ExtendedStatsSection";
 
 interface RatingFormProps {
-  type: 'movie' | 'tv' | 'track' | 'book' | 'game';
+  type: 'movie' | 'tv' | 'track' | 'album' | 'book' | 'game';
   mediaId: string;
   mediaData: any;
   initialData?: any;
@@ -98,10 +98,10 @@ export function RatingForm({
       router.refresh();
       setTimeout(() => setIsSaving(false), 500);
       setTimeout(() => setIsSuccess(false), 4000);
-    } catch (err) {
+    } catch (err: any) {
       console.error(err);
       setIsSaving(false);
-      alert("Hubo un error al guardar.");
+      alert(err?.message || "Hubo un error al guardar.");
     }
   };
 

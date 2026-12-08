@@ -112,7 +112,8 @@ Convertir Critiq en una herramienta de uso diario (antes, durante y después de 
   - [x] Metas anuales con progreso automático en vivo desde tus valoraciones (obras, horas, páginas u obras maestras +850), indicador de ritmo y plantillas en 1 clic
   - [x] Tableros de Bingo Cultural (3×3, 4×4, 5×5) con plantillas temáticas, casillas editables, vinculación de portadas reales y detector automático de líneas de BINGO
 - [x] **Refactorización integral y pulido de calidad**
-  - [x] Helpers compartidos centralizados (`src/lib/serverHelpers.ts`), limpieza de código y assets sin uso, 0 errores en TypeScript y ESLint, skeletons de carga global y accesos rápidos en Home
+  - [x] **Valoración completa de Álbumes (Regla del 50%):** basta con valorar al menos la mitad de las canciones de un álbum (`ceil(N/2)`, sincronizado entre Trackgraph y canciones de Música) para desbloquear la valoración granular del álbum sobre 1000 pts, con catálogo propio en `/albums` y pestaña en `/tops`
+  - [x] Helpers compartidos centralizados (`src/lib/serverHelpers.ts` con `getLocalUser`/`getLocalUserId`), eliminación de restos multi-usuario sin uso (`social.ts`, `FriendButton`, `compare/`), perfil local robusto sin 404, limpieza de assets, 0 errores en TypeScript y ESLint, skeletons de carga global y accesos rápidos en Home
 - [x] **Preparación de repositorio para GitHub (Escritorio Windows y Linux)**
   - [x] Seguridad Git auditada (`.env`, `*.db`, backups y `release/` protegidos en `.gitignore`), `.env.example` actualizado sin credenciales obsoletas, `LICENSE` propietaria (All Rights Reserved), `package.json` v2.0.0 (`private: true`), empaquetado con `template.db` vacía y `.env` sanitizado, scripts de arranque (`start.sh` / `start.bat`) y `README.md` completo
   - *(Nota: la idea de PWA móvil / sincronización en la nube fue descartada por decisión de diseño para mantener Critiq 100% enfocado en escritorio Windows/Linux y privacidad local.)*

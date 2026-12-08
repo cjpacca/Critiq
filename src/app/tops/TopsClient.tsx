@@ -1,12 +1,12 @@
 "use client";
 import { useState } from "react";
 import { GameScatterPlot } from "@/components/GameScatterPlot";
-import { Film, Tv, Gamepad2, BookOpen, Music, Trophy } from "lucide-react";
+import { Film, Tv, Gamepad2, BookOpen, Music, Disc, Trophy } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { getColorForScore } from "@/lib/colors";
 
-export function TopsClient({ initialTab, movies, series, games, books, music }: any) {
+export function TopsClient({ initialTab, movies, series, games, books, music, albums = [] }: any) {
   const router = useRouter();
   const [activeTab, setActiveTab] = useState(initialTab);
 
@@ -16,6 +16,7 @@ export function TopsClient({ initialTab, movies, series, games, books, music }: 
     { id: 'games', label: 'Videojuegos', icon: Gamepad2, color: 'text-green-400', bg: 'bg-green-500/20', border: 'border-green-500', data: games, type: 'game', idField: 'externalId', imgObj: 'game' },
     { id: 'books', label: 'Libros', icon: BookOpen, color: 'text-orange-400', bg: 'bg-orange-500/20', border: 'border-orange-500', data: books, type: 'book', idField: 'externalId', imgObj: 'book' },
     { id: 'music', label: 'Música', icon: Music, color: 'text-yellow-400', bg: 'bg-yellow-500/20', border: 'border-yellow-500', data: music, type: 'track', idField: 'externalId', imgObj: 'music' },
+    { id: 'albums', label: 'Álbumes', icon: Disc, color: 'text-amber-400', bg: 'bg-amber-500/20', border: 'border-amber-500', data: albums, type: 'album', idField: 'externalId', imgObj: 'music' },
   ];
 
   const currentTab = tabs.find(t => t.id === activeTab) || tabs[0];
@@ -102,7 +103,7 @@ export function TopsClient({ initialTab, movies, series, games, books, music }: 
 
                 {/* Poster */}
                 {poster && (
-                  <img src={poster} alt={title} className={`w-16 shadow-lg object-cover rounded-md border border-white/15 ${currentTab.type === 'track' ? 'aspect-square' : currentTab.type === 'game' ? 'aspect-[3/4]' : 'aspect-[2/3]'}`} />
+                  <img src={poster} alt={title} className={`w-16 shadow-lg object-cover rounded-md border border-white/15 ${currentTab.type === 'track' || currentTab.type === 'album' ? 'aspect-square' : currentTab.type === 'game' ? 'aspect-[3/4]' : 'aspect-[2/3]'}`} />
                 )}
 
                 {/* Info */}

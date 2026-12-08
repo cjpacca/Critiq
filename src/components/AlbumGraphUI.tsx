@@ -1,10 +1,12 @@
 "use client";
 
 import { useState, useMemo } from "react";
+import Link from "next/link";
 import { saveAlbumTrackRating } from "@/app/actions/albums";
 import { LineChart, Line, BarChart, Bar, Cell, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from "recharts";
-import { Check } from "lucide-react";
+import { ArrowRight, Check, Lock, Unlock } from "lucide-react";
 import { getColorForScore } from "@/lib/colors";
+import { getMinTracksRequired, type AlbumProgressSummary } from "@/lib/albumProgress";
 
 function AlbumCustomDot(props: { cx?: number; cy?: number; payload?: { score: number } }) {
   const { cx, cy, payload } = props;
@@ -60,28 +62,56 @@ function AlbumCustomEQBar(props: { fill?: string; x?: number; y?: number; width?
   return <g>{boxes}</g>;
 }
 
-export function AlbumGraphUI({ albumId, tracks, pastRatings }: { albumId: string, tracks: any[], pastRatings: any[] }) {
+export function AlbumGraphUI({
+  albumId,
+  tracks,
+  initialProgress,
+}: {
+  albumId: string;
+  tracks: any[];
+  initialProgress: AlbumProgressSummary;
+}) {
   const [saving, setSaving] = useState<number | null>(null);
-  
-  const [ratings, setRatings] = useState<Record<number, number>>(() => {
+
+  const [savedRatings, setSavedRatings] = useState<Record<number, number>>(() => {
     const map: Record<number, number> = {};
-    pastRatings.forEach(r => {
-      map[r.trackNum] = r.score;
-    });
+    for (const t of initialProgress.tracks) {
+      if (t.score10 !== null) {
+        map[t.trackNumber] = t.score10;
+      }
+    }
     return map;
   });
 
+  const [draftRatings, setDraftRatings] = useState<Record<number, number>>(() => {
+    const map: Record<number, number> = {};
+    for (const t of initialProgress.tracks) {
+      if (t.score10 !== null) {
+        map[t.trackNumber] = t.score10;
+      }
+    }
+    return map;
+  });
+
+  const musicMatchedSet = useMemo(() => {
+    const set = new Set<number>();
+    for (const t of initialProgress.tracks) {
+      if (t.source === "music") set.add(t.trackNumber);
+    }
+    return set;
+  }, [initialProgress.tracks]);
+
   const handleRatingChange = (trackNum: number, value: number) => {
-    setRatings(prev => ({ ...prev, [trackNum]: value }));
+    setDraftRatings((prev) => ({ ...prev, [trackNum]: value }));
   };
 
   const saveRating = async (trackNum: number) => {
-    const score = ratings[trackNum];
-    if (score === undefined) return;
-    
+    const score = draftRatings[trackNum] !== undefined ? draftRatings[trackNum] : 5.0;
+
     setSaving(trackNum);
     try {
       await saveAlbumTrackRating(albumId, trackNum, score);
+      setSavedRatings((prev) => ({ ...prev, [trackNum]: score }));
     } catch (error) {
       console.error(error);
     } finally {
@@ -90,19 +120,68 @@ export function AlbumGraphUI({ albumId, tracks, pastRatings }: { albumId: string
   };
 
   const chartData = useMemo(() => {
-    return tracks.map(t => ({
-      name: `Track ${t.trackNumber}`,
-      score: ratings[t.trackNumber]
-    })).filter(t => t.score !== undefined);
-  }, [ratings, tracks]);
+    return tracks
+      .map((t) => ({
+        name: `Track ${t.trackNumber}`,
+        score: savedRatings[t.trackNumber],
+      }))
+      .filter((t) => t.score !== undefined);
+  }, [savedRatings, tracks]);
 
-  const ratedScores = Object.values(ratings);
-  const albumAverage = ratedScores.length > 0 
-    ? (ratedScores.reduce((a, b) => a + b, 0) / ratedScores.length)
-    : undefined;
+  const ratedScores = Object.values(savedRatings);
+  const albumAverage =
+    ratedScores.length > 0
+      ? ratedScores.reduce((a, b) => a + b, 0) / ratedScores.length
+      : undefined;
+
+  const totalTracks = tracks.length;
+  const minRequiredTracks = getMinTracksRequired(totalTracks);
+  const isAlbumUnlocked = totalTracks === 0 || ratedScores.length >= minRequiredTracks;
+  const remainingTracks = Math.max(0, minRequiredTracks - ratedScores.length);
 
   return (
     <div className="flex flex-col gap-8">
+      {/* Banner de desbloqueo de valoración de álbum (Regla 50%) */}
+      <div
+        className={`glass-card p-5 border flex flex-col sm:flex-row sm:items-center justify-between gap-4 ${
+          isAlbumUnlocked ? "border-emerald-500/45 bg-emerald-500/10" : "border-amber-500/35 bg-amber-500/10"
+        }`}
+      >
+        <div className="flex items-center gap-3.5">
+          <div
+            className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 border ${
+              isAlbumUnlocked
+                ? "bg-emerald-500/20 border-emerald-500/50 text-emerald-300"
+                : "bg-amber-500/20 border-amber-500/50 text-amber-300"
+            }`}
+          >
+            {isAlbumUnlocked ? <Unlock size={18} /> : <Lock size={18} />}
+          </div>
+          <div>
+            <p className="text-sm font-extrabold text-white">
+              {isAlbumUnlocked
+                ? `¡Álbum desbloqueado! (${ratedScores.length}/${totalTracks} canciones valoradas)`
+                : `Progreso para valorar el álbum: ${ratedScores.length}/${totalTracks} canciones`}
+            </p>
+            <p className="text-xs text-slate-300 mt-0.5">
+              {isAlbumUnlocked
+                ? `Ya superaste la mitad requerida (${minRequiredTracks} pistas). No hace falta valorar todas para puntuar el álbum.`
+                : `Solo necesitas valorar al menos la mitad (${minRequiredTracks} pistas). Te faltan ${remainingTracks} más.`}
+            </p>
+          </div>
+        </div>
+        <Link
+          href={`/rate/album/${albumId}`}
+          className={`px-4 py-2.5 rounded-xl font-bold text-xs flex items-center justify-center gap-2 transition-all shrink-0 ${
+            isAlbumUnlocked
+              ? "bg-emerald-500 hover:bg-emerald-400 text-black shadow-lg shadow-emerald-500/25"
+              : "bg-white/10 hover:bg-white/15 text-slate-200 border border-white/10"
+          }`}
+        >
+          {isAlbumUnlocked ? "Ir a valorar el Álbum" : "Volver al Álbum"}
+          <ArrowRight size={14} />
+        </Link>
+      </div>
       <div className="grid grid-cols-1 xl:grid-cols-2 gap-8">
         
         {/* Columna Izquierda: Gráfica Recharts */}
@@ -166,16 +245,25 @@ export function AlbumGraphUI({ albumId, tracks, pastRatings }: { albumId: string
           
           <div className="flex-1 overflow-y-auto pr-2 space-y-4 custom-scrollbar">
             {tracks.map(t => {
-              const score = ratings[t.trackNumber] !== undefined ? ratings[t.trackNumber] : 5.00;
+              const score = draftRatings[t.trackNumber] !== undefined ? draftRatings[t.trackNumber] : 5.00;
               const isSaving = saving === t.trackNumber;
+              const isSaved = savedRatings[t.trackNumber] !== undefined;
+              const fromMusic = musicMatchedSet.has(t.trackNumber);
 
               return (
-                <div key={t.id} className="bg-black/20 p-4 rounded-xl border border-white/5">
+                <div key={t.id} className={`p-4 rounded-xl border ${isSaved ? "bg-emerald-500/[0.05] border-emerald-500/25" : "bg-black/20 border-white/5"}`}>
                   <div className="flex justify-between items-start mb-4">
                     <div>
-                      <h4 className="text-white font-bold leading-tight">
-                        <span className="text-yellow-500 mr-2">{t.trackNumber}.</span>
-                        {t.name}
+                      <h4 className="text-white font-bold leading-tight flex items-center gap-2 flex-wrap">
+                        <span>
+                          <span className="text-yellow-500 mr-2">{t.trackNumber}.</span>
+                          {t.name}
+                        </span>
+                        {fromMusic && (
+                          <span className="text-[10px] px-1.5 py-0.5 rounded bg-cyan-500/15 border border-cyan-500/35 text-cyan-300 font-bold">
+                            Desde Música
+                          </span>
+                        )}
                       </h4>
                       <p className="text-neutral-500 text-xs mt-1">
                         {Math.floor(t.duration_ms / 60000)}:{((t.duration_ms % 60000) / 1000).toFixed(0).padStart(2, '0')}
@@ -259,7 +347,7 @@ export function AlbumGraphUI({ albumId, tracks, pastRatings }: { albumId: string
         <h3 className="text-xl font-bold text-white mb-6">Mapa de Calor del Álbum</h3>
         <div className="flex gap-2">
           {tracks.map(t => {
-            const score = ratings[t.trackNumber];
+            const score = savedRatings[t.trackNumber];
             const bgColor = getColorForScore(score);
             return (
               <div 

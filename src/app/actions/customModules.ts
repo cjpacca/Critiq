@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
-import { revalidateRatingViews } from "@/lib/serverHelpers";
+import { getLocalUserId, revalidateRatingViews } from "@/lib/serverHelpers";
 import {
   BUILT_IN_MODULES,
   parseCategoriesJson,
@@ -308,12 +308,8 @@ export async function saveCustomRating(
     review?: string;
   }
 ) {
-  let user = await prisma.user.findFirst();
-  if (!user) {
-    user = await prisma.user.create({
-      data: { email: "usuario@critiq.com", username: "CritiqAdmin" },
-    });
-  }
+  const userId = await getLocalUserId();
+  const user = { id: userId };
 
   const mod = await prisma.customMediaModule.findUnique({ where: { slug: moduleSlug } });
   if (!mod) throw new Error("Módulo no encontrado.");
@@ -378,7 +374,7 @@ export async function saveCustomRating(
 }
 
 export async function deleteCustomRating(moduleSlug: string, externalId: string) {
-  const user = await prisma.user.findFirst();
+  const user = await prisma.user.findFirst({ orderBy: { createdAt: "asc" } });
   if (!user) return { success: false };
 
   const mod = await prisma.customMediaModule.findUnique({ where: { slug: moduleSlug } });

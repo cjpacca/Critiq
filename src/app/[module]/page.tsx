@@ -38,8 +38,11 @@ export default async function ModulePage({ params }: { params: Promise<{ module:
     const ratings = await prisma.gameRating.findMany({ include: { game: true }, orderBy: { totalScore: "desc" } });
     items = ratings.map((r) => ({ id: r.game.externalId, title: r.game.title, poster: r.game.posterUrl, score: r.totalScore, type: "game" }));
   } else if (module === "music") {
-    const ratings = await prisma.musicRating.findMany({ include: { music: true }, orderBy: { totalScore: "desc" } });
+    const ratings = await prisma.musicRating.findMany({ where: { music: { type: "track" } }, include: { music: true }, orderBy: { totalScore: "desc" } });
     items = ratings.map((r) => ({ id: r.music.externalId, title: r.music.title, subtitle: r.music.artist, poster: r.music.posterUrl, score: r.totalScore, type: "track" }));
+  } else if (module === "albums") {
+    const ratings = await prisma.musicRating.findMany({ where: { music: { type: "album" } }, include: { music: true }, orderBy: { totalScore: "desc" } });
+    items = ratings.map((r) => ({ id: r.music.externalId, title: r.music.title, subtitle: r.music.artist, poster: r.music.posterUrl, score: r.totalScore, type: "album" }));
   } else if (module === "books") {
     const ratings = await prisma.bookRating.findMany({ include: { book: true }, orderBy: { totalScore: "desc" } });
     items = ratings.map((r) => ({ id: r.book.externalId, title: r.book.title, subtitle: r.book.author, poster: r.book.posterUrl, score: r.totalScore, type: "book" }));
@@ -68,12 +71,14 @@ export default async function ModulePage({ params }: { params: Promise<{ module:
           </div>
           <div>
             <h1 className="text-4xl font-black text-white tracking-tight">{title}</h1>
-            {module !== "albums" ? (
-              <p className="text-slate-300 mt-1">
-                Tienes <span className="font-bold" style={{ color: accentHex }}>{items.length}</span> obras valoradas · Escala 0–{maxScore} pts
+            <p className="text-slate-300 mt-1">
+              Tienes <span className="font-bold" style={{ color: accentHex }}>{items.length}</span>{" "}
+              {module === "albums" ? "álbumes valorados" : "obras valoradas"} · Escala 0–{maxScore} pts
+            </p>
+            {module === "albums" && (
+              <p className="text-xs text-slate-400 mt-0.5">
+                Valora al menos la mitad de las canciones de un álbum para desbloquear su puntuación final.
               </p>
-            ) : (
-              <p className="text-slate-300 mt-1">Función de catálogo de álbumes en construcción.</p>
             )}
             {description && <p className="text-xs text-slate-400 mt-0.5">{description}</p>}
           </div>
@@ -101,7 +106,7 @@ export default async function ModulePage({ params }: { params: Promise<{ module:
         </div>
       </header>
 
-      {items.length === 0 && module !== "albums" ? (
+      {items.length === 0 ? (
         <div className="glass-card p-12 text-center">
           <p className="text-slate-400 text-lg">Aún no has valorado nada en esta categoría.</p>
           <Link href={`/search?filter=${searchFilter}`} className="inline-block mt-4 text-cyan-400 hover:text-cyan-300 font-bold">
@@ -115,7 +120,7 @@ export default async function ModulePage({ params }: { params: Promise<{ module:
             return (
               <Link key={item.id} href={`/rate/${item.type}/${item.id}`} className="group flex flex-col gap-2.5">
                 <div
-                  className={`relative ${item.type === "track" ? "aspect-square" : "aspect-[2/3]"} rounded-2xl overflow-hidden border shadow-lg bg-slate-900/70 transition-all duration-300 group-hover:-translate-y-1`}
+                  className={`relative ${item.type === "track" || item.type === "album" ? "aspect-square" : "aspect-[2/3]"} rounded-2xl overflow-hidden border shadow-lg bg-slate-900/70 transition-all duration-300 group-hover:-translate-y-1`}
                   style={{ borderColor: getColorForScore(item.score, maxScore, 0.35) }}
                 >
                   {item.poster ? (

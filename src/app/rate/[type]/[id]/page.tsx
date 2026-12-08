@@ -4,7 +4,9 @@ import { getMusicTrackDetails, getAlbumTracks } from "@/app/actions/music";
 import { getBookDetails } from "@/app/actions/books";
 import { getGameDetails } from "@/app/actions/games";
 import { getCommunityStatsDetailed, getUserRating } from "@/app/actions/ratings";
+import { getAlbumProgress } from "@/app/actions/albums";
 import { RatingForm } from "@/components/RatingForm";
+import { AlbumRatingGate } from "@/components/AlbumRatingGate";
 import { WikidataTags } from "@/components/WikidataTags";
 import { CommunityStatsPanel } from "@/components/CommunityStatsPanel";
 import { CastCrew } from "@/components/CastCrew";
@@ -86,23 +88,33 @@ export default async function RatePage({ params }: { params: Promise<{ type: str
   }
 
   const isClassicKey = (['movie', 'tv', 'track', 'book', 'game'] as const).includes(type as any);
+  const classicConfigKey: ClassicMediaKey | null = isClassicKey
+    ? (type as ClassicMediaKey)
+    : type === 'album'
+    ? 'track'
+    : null;
 
-  const [communityStats, userRating, classicConfig, consumptionBundle, watchlistItem, workCollections, championTrophies] = await Promise.all([
+  const [communityStats, userRating, classicConfig, consumptionBundle, watchlistItem, workCollections, championTrophies, albumProgress] = await Promise.all([
     getCommunityStatsDetailed(type, id, media),
     getUserRating(type as any, id, media),
-    isClassicKey ? getClassicMediaConfig(type as ClassicMediaKey) : Promise.resolve(null),
+    classicConfigKey ? getClassicMediaConfig(classicConfigKey) : Promise.resolve(null),
     getWorkConsumptionBundle(type, id),
     getWatchlistItemForWork(type, id),
     getCollectionsSummaryForWork(type, id),
     getWorkChampionTrophies(type, id),
+    type === 'album'
+      ? getAlbumProgress(id, (media as any)?.tracks || [], (media as any)?.artists?.[0]?.name)
+      : Promise.resolve(null),
   ]);
 
   const fallbackTheme = getMediaTheme((['movie', 'tv', 'track', 'book', 'game', 'album'].includes(type) ? type : 'movie') as MediaType);
-  const colorHex = classicConfig?.colorHex || fallbackTheme.colorHex;
+  const colorHex = type === 'album' ? '#f59e0b' : (classicConfig?.colorHex || fallbackTheme.colorHex);
   const maxScoreDisplay = classicConfig?.maxScore ?? (type === 'game' ? 1500 : 1000);
   const mediaLabel =
-    classicConfig?.name ||
-    (type === 'movie' ? 'Película' : type === 'tv' ? 'Serie' : type === 'book' ? 'Libro' : type === 'game' ? 'Videojuego' : type === 'album' ? 'Álbum' : 'Canción');
+    type === 'album'
+      ? 'Álbum'
+      : classicConfig?.name ||
+        (type === 'movie' ? 'Película' : type === 'tv' ? 'Serie' : type === 'book' ? 'Libro' : type === 'game' ? 'Videojuego' : 'Canción');
 
   const suggestedTotal =
     type === 'tv'
@@ -148,7 +160,7 @@ export default async function RatePage({ params }: { params: Promise<{ type: str
             <img 
               src={posterUrl} 
               alt={title}
-              className={`w-full rounded-xl shadow-2xl mb-6 object-cover border border-white/10 ${type === 'track' ? 'aspect-square' : type === 'book' ? 'aspect-[2/3]' : type === 'game' ? 'aspect-[3/4]' : ''}`}
+              className={`w-full rounded-xl shadow-2xl mb-6 object-cover border border-white/10 ${type === 'track' || type === 'album' ? 'aspect-square' : type === 'book' ? 'aspect-[2/3]' : type === 'game' ? 'aspect-[3/4]' : ''}`}
             />
             <h1 className="text-3xl font-bold text-white mb-2 leading-tight">
               {title}
@@ -235,7 +247,16 @@ export default async function RatePage({ params }: { params: Promise<{ type: str
             </Link>
           )}
 
-          {type !== 'album' && (
+          {type === 'album' && albumProgress ? (
+            <AlbumRatingGate
+              albumId={id}
+              mediaData={media}
+              initialRating={userRating}
+              initialProgress={albumProgress}
+              customCategories={classicConfig?.categories}
+              customColorHex={colorHex}
+            />
+          ) : (
             <RatingForm
               type={type as any}
               mediaId={id}
