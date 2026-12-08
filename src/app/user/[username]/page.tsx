@@ -1,8 +1,9 @@
 import { notFound } from "next/navigation";
 import { getActiveProfileUser, getUserStats, getUserFavorites } from "@/app/actions/users";
-import { User as UserIcon, Star, Gamepad2, Tv, Film, BookOpen, Music, Disc, Sparkles } from "lucide-react";
+import { Star, Gamepad2, Tv, Film, BookOpen, Music, Disc, Sparkles } from "lucide-react";
 import Link from "next/link";
 import { getColorForScore } from "@/lib/colors";
+import { ProfileHeaderEditor } from "@/components/ProfileHeaderEditor";
 
 export const revalidate = 0;
 
@@ -18,27 +19,20 @@ export default async function UserProfilePage({ params }: { params: Promise<{ us
   ]);
 
   const displayName = user.name || user.username || "Usuario Local";
+  const avatarUrl = user.avatarUrl || user.image || null;
+  const level = Math.floor((stats?.totalRatings || 0) / 10) + 1;
 
   return (
     <div className="animate-fade-in max-w-5xl mx-auto">
-      {/* Cabecera del Perfil */}
-      <div className="relative mb-12">
-        <div className="h-44 w-full bg-gradient-to-r from-blue-600/30 via-purple-600/30 to-pink-600/30 rounded-3xl border border-white/10" />
-        <div className="absolute -bottom-10 left-8 flex items-end gap-6">
-          <div className="w-28 h-28 rounded-2xl bg-black border-4 border-black shadow-2xl flex items-center justify-center overflow-hidden relative">
-            <div className="absolute inset-0 bg-gradient-to-tr from-indigo-500 via-purple-500 to-pink-500 opacity-80" />
-            <UserIcon size={56} className="text-white relative z-10" />
-          </div>
-          <div className="pb-2">
-            <h1 className="text-3xl sm:text-4xl font-black text-white tracking-tight">{displayName}</h1>
-            <p className="text-neutral-400 font-medium mt-1">
-              Crítico Nivel {Math.floor((stats?.totalRatings || 0) / 10) + 1} · {stats?.totalRatings || 0} valoraciones registradas
-            </p>
-          </div>
-        </div>
-      </div>
+      {/* Cabecera editable del Perfil (Nombre + Foto) */}
+      <ProfileHeaderEditor
+        initialUsername={displayName}
+        initialAvatarUrl={avatarUrl}
+        level={level}
+        totalRatings={stats?.totalRatings || 0}
+      />
 
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-8 mt-16">
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
         {/* Columna Izquierda: Stats Globales */}
         <div className="lg:col-span-1 space-y-6">
           <div className="bg-black/40 border border-white/10 rounded-3xl p-6">
@@ -107,7 +101,7 @@ export default async function UserProfilePage({ params }: { params: Promise<{ us
           </div>
         </div>
 
-        {/* Columna Derecha: Top Favoritos */}
+        {/* Columna Derecha: Top Favoritos (TODAS las tarjetas del mismo tamaño aspect-[2/3]) */}
         <div className="lg:col-span-2">
           <h2 className="text-2xl font-black text-white mb-6 flex items-center gap-2">
             Obras Sobresalientes (+85%)
@@ -126,17 +120,21 @@ export default async function UserProfilePage({ params }: { params: Promise<{ us
                 <Link
                   key={`${item.href}-${idx}`}
                   href={item.href}
-                  className={`group block relative rounded-2xl overflow-hidden ${item.isSquare ? "aspect-square" : "aspect-[2/3]"} border border-white/10 shadow-lg bg-white/5`}
+                  className="group block relative rounded-2xl overflow-hidden aspect-[2/3] w-full border border-white/10 shadow-lg bg-slate-900/80"
                 >
-                  {item.poster && (
+                  {item.poster ? (
                     // eslint-disable-next-line @next/next/no-img-element
                     <img
                       src={item.poster}
                       alt={item.title}
-                      className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                      className="w-full h-full object-cover object-center group-hover:scale-105 transition-transform duration-500"
                     />
+                  ) : (
+                    <div className="w-full h-full flex items-center justify-center text-slate-600 text-xs font-bold">
+                      Sin portada
+                    </div>
                   )}
-                  <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/20 to-transparent" />
+                  <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/25 to-transparent" />
                   <div className="absolute bottom-0 left-0 p-4 w-full">
                     <div className="flex items-center justify-between mb-1">
                       <span className="px-2 py-0.5 rounded-md bg-yellow-500/20 text-yellow-400 border border-yellow-500/50 text-[10px] font-black uppercase tracking-wider">

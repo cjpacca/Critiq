@@ -227,7 +227,11 @@ export default async function RatePage({ params }: { params: Promise<{ type: str
         <div className="w-full md:w-2/3 xl:w-3/4">
           <header className="mb-6">
             <h2 className="text-4xl font-extrabold text-white mb-2">Valoración Personal</h2>
-            <p className="text-slate-400 text-lg">Asigna una puntuación granular para calcular la nota final sobre {maxScoreDisplay}.</p>
+            <p className="text-slate-400 text-lg">
+              {type === 'album'
+                ? 'La nota del álbum se calcula automáticamente como el promedio de las canciones valoradas (sin categorías; basta con valorar al menos la mitad).'
+                : `Asigna una puntuación granular para calcular la nota final sobre ${maxScoreDisplay}.`}
+            </p>
           </header>
 
           <QuickConsumeBar
@@ -253,7 +257,6 @@ export default async function RatePage({ params }: { params: Promise<{ type: str
               mediaData={media}
               initialRating={userRating}
               initialProgress={albumProgress}
-              customCategories={classicConfig?.categories}
               customColorHex={colorHex}
             />
           ) : (

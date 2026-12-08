@@ -5,15 +5,18 @@ import { ArrowLeft } from "lucide-react";
 import { Sidebar } from "./Sidebar";
 import type { CustomModuleDTO } from "@/lib/customModules";
 import type { ClassicMediaConfigDTO } from "@/lib/classicMediaDefaults";
+import type { SidebarUserProfile } from "@/app/actions/users";
 
 export function LayoutWrapper({
   children,
   customModules = [],
   classicConfigs = [],
+  userProfile,
 }: {
   children: React.ReactNode;
   customModules?: CustomModuleDTO[];
   classicConfigs?: ClassicMediaConfigDTO[];
+  userProfile?: SidebarUserProfile;
 }) {
   const [isCollapsed, setIsCollapsed] = useState(false);
   const pathname = usePathname();
@@ -36,6 +39,7 @@ export function LayoutWrapper({
         setIsCollapsed={setIsCollapsed}
         customModules={customModules}
         classicConfigs={classicConfigs}
+        userProfile={userProfile}
       />
       <main className={`flex-1 transition-all duration-300 p-8 min-h-screen ${isCollapsed ? 'ml-20' : 'ml-64'}`}>
         <div className="max-w-7xl mx-auto">

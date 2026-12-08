@@ -1,18 +1,95 @@
 "use server";
 
+import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { getLocalUser, normalizeTmdbPoster } from "@/lib/serverHelpers";
+
+export interface SidebarUserProfile {
+  name: string;
+  username: string;
+  avatarUrl: string | null;
+}
+
+export async function getSidebarUserProfile(): Promise<SidebarUserProfile> {
+  try {
+    const user = await prisma.user.findFirst({ orderBy: { createdAt: "asc" } });
+    if (!user) {
+      return { name: "Mi Perfil", username: "CritiqAdmin", avatarUrl: null };
+    }
+    return {
+      name: user.name || user.username || "Mi Perfil",
+      username: user.username || "CritiqAdmin",
+      avatarUrl: user.avatarUrl || user.image || null,
+    };
+  } catch {
+    return { name: "Mi Perfil", username: "CritiqAdmin", avatarUrl: null };
+  }
+}
 
 export async function getActiveProfileUser(username?: string) {
   try {
     if (username) {
-      const exact = await prisma.user.findUnique({ where: { username } });
+      const decoded = decodeURIComponent(username);
+      const exact = await prisma.user.findUnique({ where: { username: decoded } });
       if (exact) return exact;
     }
     return await getLocalUser();
   } catch {
     return null;
   }
+}
+
+export async function updateUserProfile(input: {
+  username: string;
+  avatarUrl?: string | null;
+}) {
+  const cleanName = input.username.trim().replace(/\s+/g, " ");
+  if (cleanName.length < 2 || cleanName.length > 36) {
+    throw new Error("El nombre de usuario debe tener entre 2 y 36 caracteres.");
+  }
+
+  let cleanAvatar: string | null = null;
+  if (input.avatarUrl && input.avatarUrl.trim()) {
+    const trimmed = input.avatarUrl.trim();
+    const isDataImage = /^data:image\/(png|jpeg|jpg|webp|gif);base64,/i.test(trimmed);
+    const isHttpUrl = /^https?:\/\//i.test(trimmed);
+    if (!isDataImage && !isHttpUrl) {
+      throw new Error("La foto de perfil debe ser una imagen subida o una URL http(s) válida.");
+    }
+    if (trimmed.length > 700_000) {
+      throw new Error("La imagen es demasiado pesada. Elige una foto más pequeña.");
+    }
+    cleanAvatar = trimmed;
+  }
+
+  const user = await getLocalUser();
+  const previousUsername = user.username;
+
+  const updated = await prisma.user.update({
+    where: { id: user.id },
+    data: {
+      name: cleanName,
+      username: cleanName,
+      avatarUrl: cleanAvatar,
+      image: cleanAvatar,
+    },
+  });
+
+  revalidatePath("/", "layout");
+  if (previousUsername) {
+    revalidatePath(`/user/${encodeURIComponent(previousUsername)}`);
+  }
+  revalidatePath(`/user/${encodeURIComponent(updated.username)}`);
+
+  return {
+    success: true,
+    user: {
+      id: updated.id,
+      name: updated.name || updated.username,
+      username: updated.username,
+      avatarUrl: updated.avatarUrl || updated.image || null,
+    },
+  };
 }
 
 export async function getUserStats(userId: string) {

@@ -159,14 +159,14 @@ export function AlbumGraphUI({
           </div>
           <div>
             <p className="text-sm font-extrabold text-white">
-              {isAlbumUnlocked
-                ? `¡Álbum desbloqueado! (${ratedScores.length}/${totalTracks} canciones valoradas)`
+              {isAlbumUnlocked && albumAverage !== undefined
+                ? `Nota del Álbum: ${Math.round(albumAverage * 100)} / 1000 (${ratedScores.length}/${totalTracks} canciones)`
                 : `Progreso para valorar el álbum: ${ratedScores.length}/${totalTracks} canciones`}
             </p>
             <p className="text-xs text-slate-300 mt-0.5">
               {isAlbumUnlocked
-                ? `Ya superaste la mitad requerida (${minRequiredTracks} pistas). No hace falta valorar todas para puntuar el álbum.`
-                : `Solo necesitas valorar al menos la mitad (${minRequiredTracks} pistas). Te faltan ${remainingTracks} más.`}
+                ? `Ya alcanzaste al menos la mitad (${minRequiredTracks} pistas). La nota del álbum se guarda automáticamente con el promedio de tus canciones valoradas.`
+                : `Un álbum se valora únicamente por el promedio de sus canciones. Valora al menos la mitad (${minRequiredTracks} pistas): te faltan ${remainingTracks} más.`}
             </p>
           </div>
         </div>
@@ -178,7 +178,7 @@ export function AlbumGraphUI({
               : "bg-white/10 hover:bg-white/15 text-slate-200 border border-white/10"
           }`}
         >
-          {isAlbumUnlocked ? "Ir a valorar el Álbum" : "Volver al Álbum"}
+          {isAlbumUnlocked ? "Ver ficha del Álbum" : "Volver al Álbum"}
           <ArrowRight size={14} />
         </Link>
       </div>

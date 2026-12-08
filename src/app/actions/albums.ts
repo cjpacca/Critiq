@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { getAlbumTracks } from "./music";
-import { getLocalUserId } from "@/lib/serverHelpers";
+import { getLocalUserId, revalidateRatingViews } from "@/lib/serverHelpers";
 import { buildMusicMatchKey } from "@/lib/musicMatch";
 import {
   computeAlbumProgress,
@@ -11,29 +11,115 @@ import {
   type AlbumTrackInput,
 } from "@/lib/albumProgress";
 
+async function ensureAlbumMusicRecord(albumId: string, providedAlbumData?: any) {
+  let album = await prisma.music.findUnique({
+    where: { externalId: albumId },
+  });
+
+  const albumData = providedAlbumData || (await getAlbumTracks(albumId));
+
+  if (!album) {
+    album = await prisma.music.create({
+      data: {
+        externalId: albumId,
+        type: "album",
+        title: albumData.name || "Unknown Album",
+        artist: albumData.artists?.[0]?.name || "Unknown Artist",
+        posterUrl: albumData.posterUrl || "",
+        releaseDate: albumData.release_date ? new Date(String(albumData.release_date).substring(0, 10)) : null,
+        raw_metadata: albumData.raw_metadata
+          ? typeof albumData.raw_metadata === "string"
+            ? albumData.raw_metadata
+            : JSON.stringify(albumData.raw_metadata)
+          : JSON.stringify(albumData),
+      },
+    });
+  }
+
+  return { album, albumData };
+}
+
+/**
+ * Sincroniza automáticamente la valoración del álbum (MusicRating) únicamente
+ * a partir del promedio de las canciones valoradas cuando se alcanza al menos la mitad.
+ */
+async function syncAlbumRatingFromAverage(
+  userId: string,
+  albumId: string,
+  albumRecordId: string,
+  tracks: AlbumTrackInput[],
+  artistName?: string,
+  meta?: {
+    review?: string | null;
+    status?: string;
+    startDate?: string;
+    endDate?: string;
+    replayCount?: number;
+  }
+) {
+  const progress = await getAlbumProgress(albumId, tracks, artistName);
+  if (!progress.isUnlocked || progress.suggestedScore1000 === null) {
+    return { synced: false, progress };
+  }
+
+  const existing = await prisma.musicRating.findUnique({
+    where: { userId_musicId: { userId, musicId: albumRecordId } },
+  });
+
+  const totalScore = progress.suggestedScore1000;
+
+  const basePayload = {
+    impactoEmocional: 0,
+    replay: 0,
+    melodia: 0,
+    letra: 0,
+    vocesInstrumental: 0,
+    originalidad: 0,
+    totalScore,
+    customScoresJson: null as string | null,
+    status: meta?.status ?? existing?.status ?? "Completado",
+    startDate:
+      meta?.startDate !== undefined
+        ? meta.startDate
+          ? new Date(meta.startDate)
+          : null
+        : existing?.startDate ?? null,
+    endDate:
+      meta?.endDate !== undefined
+        ? meta.endDate
+          ? new Date(meta.endDate)
+          : null
+        : existing?.endDate ?? null,
+    replayCount:
+      meta?.replayCount !== undefined
+        ? Number(meta.replayCount) || 0
+        : existing?.replayCount ?? 0,
+    review:
+      meta?.review !== undefined
+        ? meta.review || null
+        : existing?.review ?? null,
+  };
+
+  await prisma.musicRating.upsert({
+    where: { userId_musicId: { userId, musicId: albumRecordId } },
+    update: basePayload,
+    create: {
+      userId,
+      musicId: albumRecordId,
+      ...basePayload,
+    },
+  });
+
+  revalidateRatingViews(["/albums", "/music", `/rate/album/${albumId}`, `/trackgraph/${albumId}`]);
+  return { synced: true, progress, totalScore };
+}
+
 export async function saveAlbumTrackRating(albumId: string, trackNum: number, score: number) {
   try {
     const userId = await getLocalUserId();
     const clampedScore = Math.max(0, Math.min(10, Number(score) || 0));
 
-    let album = await prisma.music.findUnique({
-      where: { externalId: albumId },
-    });
-
-    if (!album) {
-      const albumData = await getAlbumTracks(albumId);
-      album = await prisma.music.create({
-        data: {
-          externalId: albumId,
-          type: "album",
-          title: albumData.name || "Unknown Album",
-          artist: albumData.artists?.[0]?.name || "Unknown Artist",
-          posterUrl: albumData.posterUrl || "",
-          releaseDate: albumData.release_date ? new Date(albumData.release_date) : null,
-          raw_metadata: albumData.raw_metadata ? String(albumData.raw_metadata) : null,
-        },
-      });
-    }
+    const { album, albumData } = await ensureAlbumMusicRecord(albumId);
 
     await prisma.albumTrackRating.upsert({
       where: {
@@ -52,13 +138,79 @@ export async function saveAlbumTrackRating(albumId: string, trackNum: number, sc
       },
     });
 
-    revalidatePath(`/rate/album/${albumId}`);
-    revalidatePath(`/trackgraph/${albumId}`);
-    revalidatePath("/albums");
+    const tracks: AlbumTrackInput[] = Array.isArray(albumData?.tracks) ? albumData.tracks : [];
+    const artistName: string | undefined = albumData?.artists?.[0]?.name || album.artist || undefined;
 
-    return { success: true };
+    const syncResult = await syncAlbumRatingFromAverage(
+      userId,
+      albumId,
+      album.id,
+      tracks,
+      artistName
+    );
+
+    if (!syncResult.synced) {
+      revalidatePath(`/rate/album/${albumId}`);
+      revalidatePath(`/trackgraph/${albumId}`);
+      revalidatePath("/albums");
+    }
+
+    return {
+      success: true,
+      albumSynced: syncResult.synced,
+      albumScore: syncResult.synced ? syncResult.totalScore : null,
+      progress: syncResult.progress,
+    };
   } catch (e: unknown) {
     console.error("Album Track save error:", e);
+    throw new Error(e instanceof Error ? e.message : String(e));
+  }
+}
+
+/**
+ * Guarda explícitamente la valoración del álbum (promedio puro de canciones valoradas, sin categorías)
+ * junto con reseña y metadatos opcionales.
+ */
+export async function saveAlbumAverageRating(
+  albumId: string,
+  albumData: any,
+  meta: {
+    review?: string;
+    status?: string;
+    startDate?: string;
+    endDate?: string;
+    replayCount?: number;
+  } = {}
+) {
+  try {
+    const userId = await getLocalUserId();
+    const { album, albumData: resolvedData } = await ensureAlbumMusicRecord(albumId, albumData);
+    const tracks: AlbumTrackInput[] = Array.isArray(resolvedData?.tracks) ? resolvedData.tracks : [];
+    const artistName: string | undefined = resolvedData?.artists?.[0]?.name || album.artist || undefined;
+
+    const progress = await getAlbumProgress(albumId, tracks, artistName);
+    if (!progress.isUnlocked || progress.suggestedScore1000 === null) {
+      throw new Error(
+        `Necesitas valorar al menos la mitad de las canciones del álbum (${progress.minRequiredTracks} de ${progress.totalTracks}) para guardar su nota. Llevas ${progress.ratedTracksCount}.`
+      );
+    }
+
+    const result = await syncAlbumRatingFromAverage(
+      userId,
+      albumId,
+      album.id,
+      tracks,
+      artistName,
+      meta
+    );
+
+    return {
+      success: true,
+      totalScore: result.totalScore ?? progress.suggestedScore1000,
+      progress: result.progress,
+    };
+  } catch (e: unknown) {
+    console.error("Album average save error:", e);
     throw new Error(e instanceof Error ? e.message : String(e));
   }
 }

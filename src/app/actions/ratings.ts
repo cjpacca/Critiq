@@ -4,7 +4,7 @@
 import { prisma } from "@/lib/prisma";
 import { buildMusicMatchKey } from "@/lib/musicMatch";
 import { getLocalUserId, revalidateRatingViews } from "@/lib/serverHelpers";
-import { getAlbumProgress } from "./albums";
+import { saveAlbumAverageRating } from "./albums";
 
 async function findMusicByExternalOrMatch(
   externalId: string,
@@ -187,87 +187,14 @@ export async function saveRating(type: 'movie' | 'tv' | 'track' | 'album' | 'boo
       });
 
     } else if (type === 'album') {
-      const albumExternalId = String(mediaData.id);
-      const albumTitle = mediaData.name || "Unknown Album";
-      const albumArtist = mediaData.artists?.[0]?.name || "Unknown Artist";
-      const albumTracks = Array.isArray(mediaData.tracks) ? mediaData.tracks : [];
-
-      if (albumTracks.length > 0) {
-        const progress = await getAlbumProgress(albumExternalId, albumTracks, albumArtist);
-        if (!progress.isUnlocked) {
-          throw new Error(
-            `Necesitas valorar al menos la mitad de las canciones del álbum (${progress.minRequiredTracks} de ${progress.totalTracks}). Llevas ${progress.ratedTracksCount}.`
-          );
-        }
-      }
-
-      let releaseDateParsed: Date | null = null;
-      try {
-        if (mediaData.release_date) {
-          releaseDateParsed = new Date(String(mediaData.release_date).substring(0, 10));
-        }
-      } catch {}
-
-      const incomingPoster = mediaData.posterUrl || mediaData.images?.[0]?.url || "";
-      const existingAlbum = await findMusicByExternalOrMatch(
-        albumExternalId,
-        albumTitle,
-        albumArtist,
-        "album"
-      );
-
-      let albumRecord;
-      if (existingAlbum) {
-        albumRecord = await prisma.music.update({
-          where: { id: existingAlbum.id },
-          data: {
-            posterUrl: incomingPoster || existingAlbum.posterUrl,
-            releaseDate: releaseDateParsed || existingAlbum.releaseDate,
-            raw_metadata: mediaData.raw_metadata
-              ? typeof mediaData.raw_metadata === "string"
-                ? mediaData.raw_metadata
-                : JSON.stringify(mediaData.raw_metadata)
-              : existingAlbum.raw_metadata,
-          },
-        });
-      } else {
-        albumRecord = await prisma.music.create({
-          data: {
-            externalId: albumExternalId,
-            title: albumTitle,
-            type: "album",
-            artist: albumArtist,
-            posterUrl: incomingPoster,
-            releaseDate: releaseDateParsed,
-            raw_metadata: mediaData.raw_metadata
-              ? typeof mediaData.raw_metadata === "string"
-                ? mediaData.raw_metadata
-                : JSON.stringify(mediaData.raw_metadata)
-              : JSON.stringify(mediaData),
-          },
-        });
-      }
-
-      const albumPayload = {
-        impactoEmocional: scores.impactoEmocional || 0,
-        replay: scores.replay || 0,
-        melodia: scores.melodia || 0,
-        letra: scores.letra || 0,
-        vocesInstrumental: scores.vocesInstrumental || 0,
-        originalidad: scores.originalidad || 0,
-        totalScore: totalScore || 0,
-        ...globals,
-        playCount: extendedStats.playCount ? parseInt(extendedStats.playCount) : null,
-        bpm: extendedStats.bpm ? parseInt(extendedStats.bpm) : null,
-        valence: extendedStats.valence || null,
-        discoveryMonth: extendedStats.discoveryMonth ? new Date(extendedStats.discoveryMonth) : null,
-      };
-
-      await prisma.musicRating.upsert({
-        where: { userId_musicId: { userId: user.id, musicId: albumRecord.id } },
-        update: albumPayload,
-        create: { userId: user.id, musicId: albumRecord.id, ...albumPayload },
+      await saveAlbumAverageRating(String(mediaData.id), mediaData, {
+        review: extendedStats.review,
+        status: extendedStats.status,
+        startDate: extendedStats.startDate,
+        endDate: extendedStats.endDate,
+        replayCount: extendedStats.replayCount ? parseInt(extendedStats.replayCount) : 0,
       });
+      return { success: true };
 
     } else if (type === 'book') {
       const book = await prisma.book.upsert({

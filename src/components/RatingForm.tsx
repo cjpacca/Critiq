@@ -10,7 +10,7 @@ import { RatingVisualization } from "./rating/RatingVisualization";
 import { ExtendedStatsSection } from "./rating/ExtendedStatsSection";
 
 interface RatingFormProps {
-  type: 'movie' | 'tv' | 'track' | 'album' | 'book' | 'game';
+  type: 'movie' | 'tv' | 'track' | 'book' | 'game';
   mediaId: string;
   mediaData: any;
   initialData?: any;

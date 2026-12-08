@@ -6,17 +6,20 @@ import { Home, Disc, User, Search, ChevronLeft, ChevronRight, Trophy, Dna, Wand2
 import type { CustomModuleDTO } from '@/lib/customModules';
 import { CLASSIC_MEDIA_DEFAULTS, CLASSIC_MEDIA_ORDER, type ClassicMediaConfigDTO } from '@/lib/classicMediaDefaults';
 import { ModuleIcon } from '@/components/ModuleIcon';
+import type { SidebarUserProfile } from '@/app/actions/users';
 
 export function Sidebar({
   isCollapsed,
   setIsCollapsed,
   customModules = [],
   classicConfigs = [],
+  userProfile,
 }: {
   isCollapsed: boolean;
   setIsCollapsed: (val: boolean) => void;
   customModules?: CustomModuleDTO[];
   classicConfigs?: ClassicMediaConfigDTO[];
+  userProfile?: SidebarUserProfile;
 }) {
   const pathname = usePathname();
 
@@ -264,12 +267,25 @@ export function Sidebar({
         </Link>
 
         <Link 
-          href="/user/CritiqAdmin"
-          className={`w-full flex items-center justify-center gap-2 py-2.5 rounded-xl bg-gradient-to-r from-indigo-500/20 to-purple-500/20 hover:from-indigo-500/30 hover:to-purple-500/30 border border-indigo-400/30 text-indigo-100 font-semibold transition-all text-xs ${isCollapsed ? 'px-0' : ''}`}
-          title={isCollapsed ? 'Mi Perfil' : undefined}
+          href={`/user/${encodeURIComponent(userProfile?.username || 'CritiqAdmin')}`}
+          className={`w-full flex items-center justify-center gap-2 py-2 rounded-xl bg-gradient-to-r from-indigo-500/20 to-purple-500/20 hover:from-indigo-500/30 hover:to-purple-500/30 border border-indigo-400/30 text-indigo-100 font-semibold transition-all text-xs ${isCollapsed ? 'px-0' : 'px-3'}`}
+          title={isCollapsed ? (userProfile?.name || 'Mi Perfil') : undefined}
         >
-          <User size={15} className="shrink-0 text-indigo-300" />
-          {!isCollapsed && <span className="whitespace-nowrap">Mi Perfil</span>}
+          {userProfile?.avatarUrl ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img
+              src={userProfile.avatarUrl}
+              alt={userProfile.name}
+              className="w-5 h-5 rounded-full object-cover border border-indigo-300/50 shrink-0"
+            />
+          ) : (
+            <User size={15} className="shrink-0 text-indigo-300" />
+          )}
+          {!isCollapsed && (
+            <span className="whitespace-nowrap truncate">
+              {userProfile?.name && userProfile.name !== 'Usuario Local' ? userProfile.name : 'Mi Perfil'}
+            </span>
+          )}
         </Link>
       </div>
     </aside>
