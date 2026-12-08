@@ -1,16 +1,23 @@
 {
   "name": "critiq",
-  "version": "0.1.0",
-  "description": "Critiq - Tu universo de valoraciones",
+  "version": "2.0.0",
+  "private": true,
+  "description": "Critiq — Ecosistema local y privado de valoraciones culturales, analítica, curaduría, torneos y Wrapped.",
   "author": "Carlos",
+  "license": "UNLICENSED",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/cjpacca/Critiq.git"
+  },
   "scripts": {
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "postinstall": "prisma skills sync || exit 0",
+    "db:setup": "prisma generate && prisma db push",
+    "postinstall": "prisma generate || exit 0",
     "desktop": "electron .",
-    "build:desktop": "next build && node scripts/copy-standalone.js",
+    "build:desktop": "next build && node scripts/copy-standalone.js && node scripts/prepare-template-db.js",
     "package:linux": "npm run build:desktop && electron-builder --linux AppImage",
     "package:win": "npm run build:desktop && electron-builder --win nsis",
     "package:dir": "npm run build:desktop && electron-builder --dir"
@@ -53,7 +60,7 @@
     ],
     "extraResources": [
       {
-        "from": "prisma/critiq.db",
+        "from": "prisma/template.db",
         "to": "template.db"
       }
     ],

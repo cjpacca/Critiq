@@ -6,6 +6,60 @@ import { LineChart, Line, BarChart, Bar, Cell, XAxis, YAxis, CartesianGrid, Tool
 import { Check } from "lucide-react";
 import { getColorForScore } from "@/lib/colors";
 
+function AlbumCustomDot(props: { cx?: number; cy?: number; payload?: { score: number } }) {
+  const { cx, cy, payload } = props;
+  if (cx == null || cy == null || !payload) return null;
+  return (
+    <circle cx={cx} cy={cy} r={4} fill={getColorForScore(payload.score)} stroke="#000" strokeWidth={2} />
+  );
+}
+
+function AlbumCustomEQBar(props: { fill?: string; x?: number; y?: number; width?: number; height?: number }) {
+  const { fill = "#eab308", x = 0, y = 0, width = 0, height = 0 } = props;
+  const boxHeight = 6;
+  const gap = 3;
+  const totalBoxes = Math.max(1, Math.floor(height / (boxHeight + gap)));
+  const boxes = [];
+
+  for (let i = 0; i < totalBoxes; i++) {
+    const currentY = y + height - (i + 1) * (boxHeight + gap);
+    const opacity = 0.4 + 0.6 * ((i + 1) / totalBoxes);
+    boxes.push(
+      <rect
+        key={i}
+        x={x}
+        y={currentY}
+        width={width}
+        height={boxHeight}
+        fill={fill}
+        rx={2}
+        ry={2}
+        opacity={opacity}
+      />
+    );
+  }
+
+  const peakY = y - (boxHeight + gap);
+  if (height > 10) {
+    boxes.push(
+      <rect
+        key="peak"
+        x={x}
+        y={peakY}
+        width={width}
+        height={4}
+        fill={fill}
+        rx={2}
+        ry={2}
+        opacity={1}
+        style={{ filter: `drop-shadow(0 0 4px ${fill})` }}
+      />
+    );
+  }
+
+  return <g>{boxes}</g>;
+}
+
 export function AlbumGraphUI({ albumId, tracks, pastRatings }: { albumId: string, tracks: any[], pastRatings: any[] }) {
   const [saving, setSaving] = useState<number | null>(null);
   
@@ -42,65 +96,6 @@ export function AlbumGraphUI({ albumId, tracks, pastRatings }: { albumId: string
     })).filter(t => t.score !== undefined);
   }, [ratings, tracks]);
 
-  const CustomDot = (props: any) => {
-    const { cx, cy, payload } = props;
-    if (cx == null || cy == null) return null;
-return (
-      <circle cx={cx} cy={cy} r={4} fill={getColorForScore(payload.score)} stroke="#000" strokeWidth={2} />
-    );
-  };
-
-    const CustomEQBar = (props: any) => {
-    const { fill, x, y, width, height } = props;
-    const boxHeight = 6;
-    const gap = 3;
-    // Calculate how many boxes fit in the current height
-    const totalBoxes = Math.max(1, Math.floor(height / (boxHeight + gap)));
-    const boxes = [];
-    
-    // Draw the boxes from bottom to top
-    for(let i = 0; i < totalBoxes; i++) {
-      const currentY = y + height - ((i + 1) * (boxHeight + gap));
-      // Give the top boxes a slightly brighter opacity to simulate glowing peaks
-      const opacity = 0.4 + (0.6 * ((i + 1) / totalBoxes));
-      boxes.push(
-        <rect 
-          key={i} 
-          x={x} 
-          y={currentY} 
-          width={width} 
-          height={boxHeight} 
-          fill={fill} 
-          rx={2} 
-          ry={2} 
-          opacity={opacity}
-        />
-      );
-    }
-    
-    // Añadir una pequeña barrita flotante (peak) en la cima
-    const peakY = y - (boxHeight + gap);
-    if (height > 10) {
-      boxes.push(
-        <rect 
-          key="peak" 
-          x={x} 
-          y={peakY} 
-          width={width} 
-          height={4} 
-          fill={fill} 
-          rx={2} 
-          ry={2} 
-          opacity={1}
-          style={{ filter: `drop-shadow(0 0 4px ${fill})` }}
-        />
-      );
-    }
-
-    return <g>{boxes}</g>;
-  };
-
-  
   const ratedScores = Object.values(ratings);
   const albumAverage = ratedScores.length > 0 
     ? (ratedScores.reduce((a, b) => a + b, 0) / ratedScores.length)
@@ -149,14 +144,14 @@ return (
                   <Tooltip 
                     contentStyle={{ backgroundColor: 'rgba(0,0,0,0.9)', border: '1px solid rgba(255,255,255,0.2)', borderRadius: '12px' }}
                     itemStyle={{ color: '#fff', fontWeight: 'bold' }}
-                    formatter={(value: any) => [<span style={{color: getColorForScore(value)}}>{value.toFixed(2)}</span>, 'Puntuación']}
+                    formatter={(value: any) => [<span key="val" style={{color: getColorForScore(value)}}>{Number(value).toFixed(2)}</span>, 'Puntuación']}
                   />
                   <Line 
                     type="monotone" 
                     dataKey="score" 
                     stroke="url(#scoreGradient)" 
                     strokeWidth={4} 
-                    dot={<CustomDot />}
+                    dot={<AlbumCustomDot />}
                     activeDot={{ r: 7, stroke: '#fff', strokeWidth: 2, fill: '#000' }} 
                   />
                 </LineChart>
@@ -247,7 +242,7 @@ return (
                   contentStyle={{ backgroundColor: 'rgba(0,0,0,0.9)', border: '1px solid rgba(255,255,255,0.1)', borderRadius: '12px' }}
                   itemStyle={{ color: '#fff', fontWeight: 'bold' }}
                 />
-                <Bar dataKey="score" shape={<CustomEQBar />} isAnimationActive={true} animationDuration={1500} animationEasing="ease-out">
+                <Bar dataKey="score" shape={<AlbumCustomEQBar />} isAnimationActive={true} animationDuration={1500} animationEasing="ease-out">
                   {chartData.map((entry, index) => (
                     <Cell key={`cell-${index}`} fill={getColorForScore(entry.score)} />
                   ))}

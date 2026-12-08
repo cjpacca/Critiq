@@ -1,5 +1,7 @@
 "use server";
 
+import { prisma } from "@/lib/prisma";
+
 export async function searchGames(query: string) {
   if (!query) return [];
   
@@ -67,12 +69,27 @@ async function enrichWithWikidata(title: string) {
     }
     
     return { developer, genre };
-  } catch(e) {
+  } catch {
     return null;
   }
 }
 
 export async function getGameDetails(id: string) {
+  if (id.startsWith("manual_")) {
+    const local = await prisma.game.findUnique({ where: { externalId: id } });
+    if (local) {
+      let parsed: any = {};
+      try { parsed = local.raw_metadata ? JSON.parse(local.raw_metadata) : {}; } catch {}
+      return {
+        id: local.externalId,
+        title: local.title,
+        posterUrl: local.posterUrl || "",
+        year: parsed.year || "",
+        description: parsed.description || "Videojuego registrado manualmente.",
+        raw_metadata: local.raw_metadata,
+      };
+    }
+  }
   try {
     const res = await fetch(`https://www.speedrun.com/api/v1/games/${id}`, {
       signal: AbortSignal.timeout(8000)

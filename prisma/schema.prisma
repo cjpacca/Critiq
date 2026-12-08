@@ -133,6 +133,7 @@ model SeriesRating {
   dropPoint     String?
   companions    String?
   review       String?  
+  customScoresJson String?
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
 
@@ -185,6 +186,7 @@ model MovieRating {
   viewingMedium String?
   companions    String?
   review       String?  
+  customScoresJson String?
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
 
@@ -220,6 +222,7 @@ model BookRating {
   bookFormat    String?
   language      String?
   review             String?  
+  customScoresJson   String?
   createdAt          DateTime @default(now())
   updatedAt          DateTime @updatedAt
 
@@ -253,6 +256,7 @@ model MusicRating {
   valence        String?
   discoveryMonth DateTime?
   review            String?  
+  customScoresJson  String?
   createdAt         DateTime @default(now())
   updatedAt         DateTime @updatedAt
 
@@ -300,6 +304,7 @@ model GameRating {
   difficulty_meta String?
   achievementsPct Int?
   review             String?  
+  customScoresJson   String?
   createdAt          DateTime @default(now())
   updatedAt          DateTime @updatedAt
 
@@ -335,4 +340,340 @@ model Friendship {
   friend    User     @relation("FriendUser", fields: [friendId], references: [id], onDelete: Cascade)
 
   @@unique([userId, friendId])
+}
+
+// ----------------------------------------------------
+// MOTOR UNIFICADO DE NUEVAS MEDIAS & CUSTOM MEDIA STUDIO
+// ----------------------------------------------------
+
+model CustomMediaModule {
+  id            String   @id @default(uuid())
+  slug          String   @unique
+  name          String
+  description   String?
+  icon          String   @default("Sparkles")
+  colorHex      String   @default("#06b6d4")
+  maxScore      Int      @default(1000)
+  // Proveedor: "anilist_anime" | "anilist_manga" | "podcasts" | "tmdb_doc" | "tmdb_standup" | "osm_places" | "comics" | "sports" | "manual"
+  provider      String   @default("manual")
+  // JSON array de { id: string, label: string, max: number }
+  categoriesJson String
+  // "radar" | "heartbeat" | "map"
+  visualType    String   @default("radar")
+  isBuiltIn     Boolean  @default(false)
+  showInSidebar Boolean  @default(true)
+  sortOrder     Int      @default(100)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  items         CustomMediaItem[]
+}
+
+model CustomMediaItem {
+  id           String   @id @default(uuid())
+  moduleId     String
+  externalId   String
+  title        String
+  subtitle     String?  // autor, estudio, host, ubicación, liga, etc.
+  posterUrl    String?
+  releaseDate  String?
+  description  String?
+  // Coordenadas opcionales para Gastronomía / Viajes / Lugares (Mapa Interactivo)
+  latitude     Float?
+  longitude    Float?
+  locationName String?
+  raw_metadata String?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  module       CustomMediaModule   @relation(fields: [moduleId], references: [id], onDelete: Cascade)
+  ratings      CustomMediaRating[]
+
+  @@unique([moduleId, externalId])
+}
+
+model CustomMediaRating {
+  id            String    @id @default(uuid())
+  userId        String
+  itemId        String
+  // JSON object: Record<categoryId, number>
+  scoresJson    String
+  totalScore    Int
+  status        String?   @default("Completado")
+  startDate     DateTime?
+  endDate       DateTime?
+  replayCount   Int?      @default(0)
+  review        String?
+  // Metadatos extra flexibles en JSON (ej. precio, ciudad, arcos, competición, etc.)
+  extraMetaJson String?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  item          CustomMediaItem @relation(fields: [itemId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, itemId])
+}
+
+model ClassicMediaConfig {
+  id             String   @id @default(uuid())
+  // "movie" | "tv" | "game" | "track" | "book"
+  mediaKey       String   @unique
+  name           String
+  description    String?
+  icon           String
+  colorHex       String
+  maxScore       Int
+  categoriesJson String
+  showInSidebar  Boolean  @default(true)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+}
+
+// ----------------------------------------------------
+// FASE 3.1: CONSUMO DIARIO ("EN CURSO"), BITÁCORA Y REWATCH
+// ----------------------------------------------------
+
+model ConsumptionTracker {
+  id              String    @id @default(uuid())
+  userId          String
+  // "movie" | "tv" | "game" | "track" | "book" | "custom:<slug>"
+  mediaType       String
+  externalId      String
+  title           String
+  posterUrl       String?
+  mediaLabel      String
+  colorHex        String    @default("#06b6d4")
+  rateUrl         String
+  // "En Curso" | "En Pausa" | "Completado" | "Abandonado" | "Planeado"
+  status          String    @default("En Curso")
+  progressCurrent Float     @default(0)
+  progressTotal   Float?
+  // "Episodios" | "Páginas" | "Horas" | "Capítulos" | "Volúmenes" | "Minutos" | "%"
+  progressUnit    String    @default("Capítulos")
+  // Etiqueta libre opcional, ej. "Temp 2 · Ep 4" o "Pág. 180"
+  progressLabel   String?
+  startedAt       DateTime  @default(now())
+  lastActivityAt  DateTime  @default(now())
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  @@unique([userId, mediaType, externalId])
+  @@index([userId, status])
+}
+
+model DiaryEntry {
+  id             String   @id @default(uuid())
+  userId         String
+  mediaType      String
+  externalId     String
+  title          String
+  posterUrl      String?
+  mediaLabel     String
+  colorHex       String   @default("#06b6d4")
+  rateUrl        String
+  progressMarker String?  // ej. "Temp 2 Ep 4", "Pág. 180", "15h jugadas"
+  content        String
+  isSpoiler      Boolean  @default(false)
+  mood           String?  // ej. "🔥 Épico", "🤯 Plot Twist", "😭 Emotivo"
+  entryDate      DateTime @default(now())
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  @@index([userId, mediaType, externalId])
+  @@index([userId, entryDate])
+}
+
+model RewatchSnapshot {
+  id          String   @id @default(uuid())
+  userId      String
+  mediaType   String
+  externalId  String
+  title       String
+  posterUrl   String?
+  mediaLabel  String
+  colorHex    String   @default("#06b6d4")
+  maxScore    Int      @default(1000)
+  passNumber  Int      @default(1)
+  totalScore  Int
+  scoresJson  String?
+  note        String?
+  recordedAt  DateTime @default(now())
+  createdAt   DateTime @default(now())
+
+  @@index([userId, mediaType, externalId, recordedAt])
+}
+
+// ----------------------------------------------------
+// FASE 3.2: WATCHLIST / BACKLOG INTELIGENTE & ORÁCULO
+// ----------------------------------------------------
+
+model WatchlistItem {
+  id             String   @id @default(uuid())
+  userId         String
+  // "movie" | "tv" | "game" | "track" | "book" | "custom:<slug>"
+  mediaType      String
+  externalId     String
+  title          String
+  posterUrl      String?
+  mediaLabel     String
+  colorHex       String   @default("#06b6d4")
+  rateUrl        String
+  // "Imprescindible" | "Alta" | "Media" | "Baja"
+  priority       String   @default("Media")
+  // JSON array de etiquetas de mood: ["Corto", "Relax", "Obra Maestra", ...]
+  moodsJson      String?
+  // Duración estimada en horas (para Oráculo y Deuda de Backlog)
+  estimatedHours Float?
+  recommendedBy  String?
+  notes          String?
+  addedAt        DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  @@unique([userId, mediaType, externalId])
+  @@index([userId, priority])
+  @@index([userId, mediaType])
+}
+
+// ----------------------------------------------------
+// FASE 3.3: COLECCIONES TEMÁTICAS & SAGAS CROSS-MEDIA
+// ----------------------------------------------------
+
+model Collection {
+  id          String           @id @default(uuid())
+  userId      String
+  name        String
+  description String?
+  icon        String           @default("Sparkles")
+  colorHex    String           @default("#a855f7")
+  // "manual" | "chronological" | "score"
+  sortMode    String           @default("manual")
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
+
+  items       CollectionItem[]
+
+  @@index([userId])
+}
+
+model CollectionItem {
+  id           String     @id @default(uuid())
+  collectionId String
+  mediaType    String
+  externalId   String
+  title        String
+  subtitle     String?
+  posterUrl    String?
+  mediaLabel   String
+  colorHex     String     @default("#06b6d4")
+  rateUrl      String
+  releaseYear  Int?
+  sortOrder    Int        @default(0)
+  note         String?
+  addedAt      DateTime   @default(now())
+
+  collection   Collection @relation(fields: [collectionId], references: [id], onDelete: Cascade)
+
+  @@unique([collectionId, mediaType, externalId])
+  @@index([collectionId, sortOrder])
+}
+
+// ----------------------------------------------------
+// FASE 4: MODO TORNEO, DUELOS 1v1 ELO & HISTORIAL
+// ----------------------------------------------------
+
+model WorkEloRating {
+  id          String   @id @default(uuid())
+  userId      String
+  mediaType   String
+  externalId  String
+  title       String
+  posterUrl   String?
+  mediaLabel  String
+  colorHex    String   @default("#06b6d4")
+  rateUrl     String
+  elo         Float    @default(1500)
+  wins        Int      @default(0)
+  losses      Int      @default(0)
+  matches     Int      @default(0)
+  updatedAt   DateTime @updatedAt
+
+  @@unique([userId, mediaType, externalId])
+  @@index([userId, elo])
+}
+
+model DuelHistory {
+  id               String   @id @default(uuid())
+  userId           String
+  winnerMediaType  String
+  winnerExternalId String
+  winnerTitle      String
+  loserMediaType   String
+  loserExternalId  String
+  loserTitle       String
+  scoreDiff        Int      @default(0)
+  eloDelta         Float    @default(0)
+  mode             String   @default("precision")
+  createdAt        DateTime @default(now())
+
+  @@index([userId, createdAt])
+}
+
+model TournamentRecord {
+  id                 String   @id @default(uuid())
+  userId             String
+  name               String
+  size               Int      // 8 | 16 | 32 | 64
+  filterLabel        String
+  seedingMode        String   @default("score")
+  championMediaType  String
+  championExternalId String
+  championTitle      String
+  championPosterUrl  String?
+  championMediaLabel String
+  championColorHex   String   @default("#fbbf24")
+  championRateUrl    String
+  runnerUpTitle      String?
+  bracketJson        String?
+  completedAt        DateTime @default(now())
+
+  @@index([userId, completedAt])
+  @@index([championMediaType, championExternalId])
+}
+
+// ----------------------------------------------------
+// FASE 6: METAS ANUALES, RETOS & BINGOS CULTURALES
+// ----------------------------------------------------
+
+model CulturalGoal {
+  id          String   @id @default(uuid())
+  userId      String
+  title       String
+  year        Int
+  // "count" | "hours" | "pages" | "masterpieces"
+  targetType  String   @default("count")
+  // "all" | "movie" | "tv" | "game" | "track" | "book" | "custom:<slug>"
+  mediaScope  String   @default("all")
+  targetValue Int
+  colorHex    String   @default("#22c55e")
+  icon        String   @default("Trophy")
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([userId, year])
+}
+
+model CulturalBingo {
+  id        String   @id @default(uuid())
+  userId    String
+  title     String
+  year      Int
+  // 3 (3x3), 4 (4x4), 5 (5x5)
+  size      Int      @default(3)
+  colorHex  String   @default("#a855f7")
+  // JSON array de { prompt, completed, linkedTitle?, linkedPoster?, linkedRateUrl?, completedAt? }
+  cellsJson String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([userId, year])
 }

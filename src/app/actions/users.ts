@@ -8,7 +8,7 @@ export async function getUserByUsername(username: string) {
     return await prisma.user.findUnique({
       where: { username }
     });
-  } catch (e) {
+  } catch {
     return null;
   }
 }
@@ -63,7 +63,7 @@ export async function getUserFavorites(userId: string) {
     ];
 
     return favorites.sort((a, b) => b.score - a.score).slice(0, 5); // Top 5 overall favorites
-  } catch(e) {
+  } catch {
     return [];
   }
 }

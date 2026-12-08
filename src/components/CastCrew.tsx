@@ -1,5 +1,3 @@
-import Image from "next/image";
-
 export function CastCrew({ credits, creators }: { credits?: any, creators?: any[] }) {
   if (!credits) return null;
 

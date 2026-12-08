@@ -9,6 +9,13 @@ import { WikidataTags } from "@/components/WikidataTags";
 import { CommunityStatsPanel } from "@/components/CommunityStatsPanel";
 import { CastCrew } from "@/components/CastCrew";
 import { getMediaTheme, type MediaType } from "@/lib/categories";
+import { getClassicMediaConfig } from "@/app/actions/classicMediaConfig";
+import type { ClassicMediaKey } from "@/lib/classicMediaDefaults";
+import { getWorkConsumptionBundle } from "@/app/actions/dailyConsumption";
+import { getWatchlistItemForWork } from "@/app/actions/watchlist";
+import { getCollectionsSummaryForWork } from "@/app/actions/collections";
+import { getWorkChampionTrophies } from "@/app/actions/arena";
+import { QuickConsumeBar, DiaryAndRewatchSection } from "@/components/daily/WorkDailyCompanion";
 
 export default async function RatePage({ params }: { params: Promise<{ type: string, id: string }> }) {
   const { type, id } = await params;
@@ -19,7 +26,7 @@ export default async function RatePage({ params }: { params: Promise<{ type: str
   let year = "";
   let description = "";
 
-  let tags: string[] = [];
+  const tags: string[] = [];
 
   function parseRawMetadata(raw: any) {
     if (!raw) return {};
@@ -78,12 +85,53 @@ export default async function RatePage({ params }: { params: Promise<{ type: str
     if (media.number_of_seasons) tags.push(`${media.number_of_seasons} Temporadas`);
   }
 
-  const [communityStats, userRating] = await Promise.all([
+  const isClassicKey = (['movie', 'tv', 'track', 'book', 'game'] as const).includes(type as any);
+
+  const [communityStats, userRating, classicConfig, consumptionBundle, watchlistItem, workCollections, championTrophies] = await Promise.all([
     getCommunityStatsDetailed(type, id, media),
     getUserRating(type as any, id, media),
+    isClassicKey ? getClassicMediaConfig(type as ClassicMediaKey) : Promise.resolve(null),
+    getWorkConsumptionBundle(type, id),
+    getWatchlistItemForWork(type, id),
+    getCollectionsSummaryForWork(type, id),
+    getWorkChampionTrophies(type, id),
   ]);
 
-  const { colorHex } = getMediaTheme((['movie', 'tv', 'track', 'book', 'game', 'album'].includes(type) ? type : 'movie') as MediaType);
+  const fallbackTheme = getMediaTheme((['movie', 'tv', 'track', 'book', 'game', 'album'].includes(type) ? type : 'movie') as MediaType);
+  const colorHex = classicConfig?.colorHex || fallbackTheme.colorHex;
+  const maxScoreDisplay = classicConfig?.maxScore ?? (type === 'game' ? 1500 : 1000);
+  const mediaLabel =
+    classicConfig?.name ||
+    (type === 'movie' ? 'Película' : type === 'tv' ? 'Serie' : type === 'book' ? 'Libro' : type === 'game' ? 'Videojuego' : type === 'album' ? 'Álbum' : 'Canción');
+
+  const suggestedTotal =
+    type === 'tv'
+      ? (media as any)?.number_of_episodes ?? null
+      : type === 'movie'
+      ? (media as any)?.runtime ?? null
+      : type === 'book'
+      ? (userRating as any)?.totalPages ?? parseRawMetadata((media as any)?.raw_metadata)?.number_of_pages_median ?? null
+      : null;
+
+  const parsedYearNum = year && /^\d{4}$/.test(year) ? parseInt(year, 10) : null;
+  const workMeta = {
+    mediaType: type,
+    externalId: id,
+    title,
+    posterUrl,
+    mediaLabel,
+    colorHex,
+    rateUrl: `/rate/${type}/${encodeURIComponent(id)}`,
+    maxScore: maxScoreDisplay,
+    releaseYear: parsedYearNum,
+    suggestedTotal,
+  };
+
+  const currentRatingDate = (userRating as any)?.endDate
+    ? new Date((userRating as any).endDate).toISOString()
+    : (userRating as any)?.createdAt
+    ? new Date((userRating as any).createdAt).toISOString()
+    : null;
 
   return (
     <div className="animate-in fade-in duration-700">
@@ -106,8 +154,23 @@ export default async function RatePage({ params }: { params: Promise<{ type: str
               {title}
             </h1>
             <p className="text-sm mb-4 font-semibold" style={{ color: colorHex }}>
-              {year} • {type === 'movie' ? 'Película' : type === 'tv' ? 'Serie' : type === 'book' ? 'Libro' : type === 'game' ? 'Videojuego' : type === 'album' ? 'Álbum' : 'Canción'}
+              {year} • {mediaLabel}
             </p>
+            {championTrophies.length > 0 && (
+              <div className="mb-4 space-y-1.5">
+                {championTrophies.map((t) => (
+                  <div
+                    key={t.id}
+                    className="px-3 py-2 rounded-xl bg-amber-400/15 border border-amber-400/50 text-amber-200 text-xs font-bold flex items-center gap-2 shadow-[0_0_16px_rgba(251,191,36,0.18)]"
+                  >
+                    <span>🏆</span>
+                    <span className="truncate">
+                      Campeón: {t.name} (Top {t.size})
+                    </span>
+                  </div>
+                ))}
+              </div>
+            )}
             {tags.length > 0 && (
               <div className="flex flex-wrap gap-2 mb-6">
                 {tags.map((tag, i) => (
@@ -150,10 +213,17 @@ export default async function RatePage({ params }: { params: Promise<{ type: str
 
         {/* Sistema de Valoración (1000 pts) */}
         <div className="w-full md:w-2/3 xl:w-3/4">
-          <header className="mb-8">
+          <header className="mb-6">
             <h2 className="text-4xl font-extrabold text-white mb-2">Valoración Personal</h2>
-            <p className="text-neutral-400 text-lg">Asigna una puntuación granular para calcular la nota final sobre {type === 'game' ? 1500 : 1000}.</p>
+            <p className="text-slate-400 text-lg">Asigna una puntuación granular para calcular la nota final sobre {maxScoreDisplay}.</p>
           </header>
+
+          <QuickConsumeBar
+            work={workMeta}
+            initialTracker={consumptionBundle.tracker}
+            initialWatchlistItem={watchlistItem}
+            initialCollections={workCollections}
+          />
           
           {type === 'tv' && (
             <Link 
@@ -166,8 +236,24 @@ export default async function RatePage({ params }: { params: Promise<{ type: str
           )}
 
           {type !== 'album' && (
-            <RatingForm type={type as any} mediaId={id} mediaData={media} initialData={userRating} />
+            <RatingForm
+              type={type as any}
+              mediaId={id}
+              mediaData={media}
+              initialData={userRating}
+              customCategories={classicConfig?.categories}
+              customColorHex={classicConfig?.colorHex}
+            />
           )}
+
+          <DiaryAndRewatchSection
+            work={workMeta}
+            initialDiary={consumptionBundle.diaryEntries}
+            initialRewatches={consumptionBundle.rewatchSnapshots}
+            currentRatingScore={(userRating as any)?.totalScore ?? null}
+            currentRatingDate={currentRatingDate}
+            initialProgressMarker={consumptionBundle.tracker?.progressLabel ?? null}
+          />
         </div>
       </div>
     </div>

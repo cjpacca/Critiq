@@ -56,7 +56,7 @@ export async function saveEpisodeRating(tmdbId: string, seasonNum: number, episo
 }
 
 export async function getEpisodeRatings(tmdbId: string) {
-  let user = await prisma.user.findFirst();
+  const user = await prisma.user.findFirst();
   if (!user) return [];
 
   const series = await prisma.series.findUnique({

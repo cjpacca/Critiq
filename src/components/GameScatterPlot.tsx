@@ -4,6 +4,36 @@ import { useMemo } from "react";
 import { ScatterChart, Scatter, XAxis, YAxis, ZAxis, Tooltip, ResponsiveContainer, CartesianGrid, Cell, ReferenceLine } from "recharts";
 import { getColorForScore } from "@/lib/colors";
 
+function GameScatterTooltip({ active, payload }: { active?: boolean; payload?: { payload: any }[] }) {
+  if (active && payload && payload.length) {
+    const data = payload[0].payload;
+    return (
+      <div className="bg-black/90 border border-white/10 rounded-xl p-3 shadow-2xl flex items-center gap-4 min-w-[200px] backdrop-blur-md">
+        {data.poster && (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={data.poster} alt={data.title} className="w-12 h-16 object-cover rounded-md shadow-lg" />
+        )}
+        <div>
+          <h4 className="text-white font-bold text-sm leading-tight mb-1">{data.title}</h4>
+          <div className="flex flex-col gap-0.5">
+            <span className="text-xs font-medium text-neutral-400">
+              Puntuación: <span className="text-white font-black" style={{ color: getColorForScore(data.score, 1500) }}>{data.score}</span>
+            </span>
+            <span className="text-xs font-medium text-neutral-400">
+              Dificultad: <span className="text-white font-black">{Math.round(data.difficulty)}%</span>
+            </span>
+            {data.playtime > 0 && (
+              <span className="text-xs font-medium text-neutral-400">
+                Tiempo: <span className="text-white font-black">{data.playtime}h</span>
+              </span>
+            )}
+          </div>
+        </div>
+      </div>
+    );
+  }
+  return null;
+}
 
 export function GameScatterPlot({ games }: { games: any[] }) {
   const chartData = useMemo(() => {
@@ -19,36 +49,6 @@ export function GameScatterPlot({ games }: { games: any[] }) {
   }, [games]);
 
   if (chartData.length === 0) return null;
-
-  const CustomTooltip = ({ active, payload }: any) => {
-    if (active && payload && payload.length) {
-      const data = payload[0].payload;
-      return (
-        <div className="bg-black/90 border border-white/10 rounded-xl p-3 shadow-2xl flex items-center gap-4 min-w-[200px] backdrop-blur-md">
-          {data.poster && (
-            <img src={data.poster} alt={data.title} className="w-12 h-16 object-cover rounded-md shadow-lg" />
-          )}
-          <div>
-            <h4 className="text-white font-bold text-sm leading-tight mb-1">{data.title}</h4>
-            <div className="flex flex-col gap-0.5">
-              <span className="text-xs font-medium text-neutral-400">
-                Puntuación: <span className="text-white font-black" style={{ color: getColorForScore(data.score) }}>{data.score}</span>
-              </span>
-              <span className="text-xs font-medium text-neutral-400">
-                Dificultad: <span className="text-white font-black">{data.difficulty}%</span>
-              </span>
-              {data.playtime > 0 && (
-                <span className="text-xs font-medium text-neutral-400">
-                  Tiempo: <span className="text-white font-black">{data.playtime}h</span>
-                </span>
-              )}
-            </div>
-          </div>
-        </div>
-      );
-    }
-    return null;
-  };
 
   return (
     <div className="glass-card p-6 border border-green-500/20 rounded-3xl relative overflow-hidden group mb-8">
@@ -88,7 +88,7 @@ export function GameScatterPlot({ games }: { games: any[] }) {
               tickLine={false}
             />
             <ZAxis type="number" dataKey="playtime" range={[60, 400]} />
-            <Tooltip content={<CustomTooltip />} cursor={{ strokeDasharray: '3 3', stroke: 'rgba(34,197,94,0.3)' }} />
+            <Tooltip content={<GameScatterTooltip />} cursor={{ strokeDasharray: '3 3', stroke: 'rgba(34,197,94,0.3)' }} />
             
             <ReferenceLine x={50} stroke="rgba(255,255,255,0.1)" strokeDasharray="3 3" />
             <ReferenceLine y={750} stroke="rgba(255,255,255,0.1)" strokeDasharray="3 3" />

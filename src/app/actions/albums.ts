@@ -54,7 +54,7 @@ export async function saveAlbumTrackRating(albumId: string, trackNum: number, sc
 }
 
 export async function getAlbumTrackRatings(albumId: string) {
-  let user = await prisma.user.findFirst();
+  const user = await prisma.user.findFirst();
   if (!user) return [];
 
   const album = await prisma.music.findUnique({

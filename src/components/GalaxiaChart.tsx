@@ -54,15 +54,20 @@ const CustomTooltip = ({ active, payload }: any) => {
   return null;
 };
 
+function deterministicJitter(id: string): number {
+  let hash = 0;
+  for (let i = 0; i < id.length; i++) {
+    hash = (hash * 31 + id.charCodeAt(i)) | 0;
+  }
+  return ((Math.abs(hash) % 1000) / 1000) * 8 - 4;
+}
+
 export function GalaxiaChart({ data }: { data: GalaxyItem[] }) {
-  // Add some slight random jitter to Y so items with exact same score don't perfectly overlap, 
-  // enhancing the "galaxy" organic feel
+  // Jitter determinístico por ID para dispersión visual estable sin mutar entre renders
   const processedData = useMemo(() => {
     return data.map(item => ({
       ...item,
-      // Jitter score slightly by +/- 2 points just for visual spread, actual score stays in tooltip
-      displayScore: item.score + (Math.random() * 8 - 4),
-      // Base size relative to score (higher score = bigger star)
+      displayScore: item.score + deterministicJitter(item.id),
       size: Math.max(20, item.score / 2),
     }));
   }, [data]);
@@ -70,7 +75,6 @@ export function GalaxiaChart({ data }: { data: GalaxyItem[] }) {
   return (
     <div className="relative w-full h-[650px] bg-black rounded-3xl overflow-hidden border border-white/10 shadow-2xl flex flex-col group">
       {/* Galaxy Background Effects */}
-      <div className="absolute inset-0 bg-[url('/noise.png')] opacity-20 mix-blend-overlay pointer-events-none" />
       <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-full h-full bg-[radial-gradient(ellipse_at_center,_var(--tw-gradient-stops))] from-indigo-900/20 via-black to-black pointer-events-none" />
       <div className="absolute top-0 right-0 w-[500px] h-[500px] bg-purple-600/10 blur-[120px] rounded-full pointer-events-none" />
       <div className="absolute bottom-0 left-0 w-[500px] h-[500px] bg-blue-600/10 blur-[120px] rounded-full pointer-events-none" />

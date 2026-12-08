@@ -4,7 +4,7 @@ import { useState } from "react";
 import { Loader2, Award, Trophy, Crown, Trash2, AlertTriangle } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { saveRating, deleteRating } from "@/app/actions/ratings";
-import { MediaType, getCategoriesForType, getMaxScoreForType, getMediaTheme } from "@/lib/categories";
+import { getCategoriesForType, getMaxScoreForType, getMediaTheme, type Category } from "@/lib/categories";
 import { getColorForScore } from "@/lib/colors";
 import { RatingVisualization } from "./rating/RatingVisualization";
 import { ExtendedStatsSection } from "./rating/ExtendedStatsSection";
@@ -14,14 +14,27 @@ interface RatingFormProps {
   mediaId: string;
   mediaData: any;
   initialData?: any;
+  customCategories?: Category[];
+  customColorHex?: string;
 }
 
-export function RatingForm({ type, mediaId, mediaData, initialData }: RatingFormProps) {
+export function RatingForm({
+  type,
+  mediaId,
+  mediaData,
+  initialData,
+  customCategories,
+  customColorHex,
+}: RatingFormProps) {
   const router = useRouter();
 
-  const categories = getCategoriesForType(type);
-  const maxScore = getMaxScoreForType(type);
-  const { accentColor, buttonColor, colorHex } = getMediaTheme(type);
+  const categories = customCategories && customCategories.length > 0 ? customCategories : getCategoriesForType(type);
+  const maxScore = customCategories && customCategories.length > 0
+    ? customCategories.reduce((acc, c) => acc + c.max, 0)
+    : getMaxScoreForType(type);
+  const baseTheme = getMediaTheme(type);
+  const colorHex = customColorHex || baseTheme.colorHex;
+  const buttonColor = baseTheme.buttonColor;
 
   const [scores, setScores] = useState<Record<string, number>>(() => {
     if (initialData) {
@@ -238,9 +251,10 @@ export function RatingForm({ type, mediaId, mediaData, initialData }: RatingForm
                   type="range"
                   min="0"
                   max={cat.max}
-                  value={scores[cat.id]}
+                  value={Math.min(cat.max, scores[cat.id] ?? 0)}
                   onChange={(e) => handleScoreChange(cat.id, parseInt(e.target.value))}
-                  className={`w-full ${accentColor} h-2 bg-slate-800 rounded-lg appearance-none cursor-pointer`}
+                  style={{ accentColor: colorHex }}
+                  className="w-full h-2 bg-slate-800 rounded-lg appearance-none cursor-pointer"
                 />
               </div>
             );
@@ -292,7 +306,8 @@ export function RatingForm({ type, mediaId, mediaData, initialData }: RatingForm
         <button
           type="submit"
           disabled={isSaving || isDeleting}
-          className={`w-full py-5 rounded-2xl bg-gradient-to-r ${buttonColor} text-white font-bold text-lg hover:shadow-lg hover:-translate-y-1 transition-all flex items-center justify-center disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer`}
+          className={`w-full py-5 rounded-2xl ${customColorHex ? "" : `bg-gradient-to-r ${buttonColor}`} text-white font-bold text-lg hover:shadow-lg hover:brightness-110 hover:-translate-y-0.5 transition-all flex items-center justify-center disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer`}
+          style={customColorHex ? { background: `linear-gradient(90deg, ${colorHex}, #6366f1)` } : undefined}
         >
           {isSaving ? <Loader2 className="animate-spin" /> : hasExistingRating ? "Actualizar Valoración" : "Guardar Valoración"}
         </button>

@@ -175,6 +175,10 @@ async function getTrackFromLocalDb(id: string) {
 
 export async function getMusicTrackDetails(id: string) {
   try {
+    if (id.startsWith("manual_")) {
+      const local = await getTrackFromLocalDb(id);
+      if (local) return local;
+    }
     if (id.startsWith(DEEZER_PREFIX)) {
       const rawId = id.slice(DEEZER_PREFIX.length);
       const data = await fetchJsonWithTimeout(`https://api.deezer.com/track/${encodeURIComponent(rawId)}`);

@@ -21,13 +21,23 @@ if (fs.existsSync(srcPublic)) {
   console.log('[standalone] ✓ public copiado exitosamente');
 }
 
-// Limpiar DATABASE_URL de .next/standalone/.env para que no sobreescriba process.env en runtime
+// Sanitizar .next/standalone/.env:
+// - Nunca empaquetar DATABASE_URL (Electron lo inyecta dinámicamente en userData)
+// - Eliminar cualquier secreto/variable obsoleta (Spotify, NextAuth, etc.)
+// - Conservar únicamente TMDB_API_KEY si está configurada
 const standaloneEnv = path.join(root, '.next', 'standalone', '.env');
 if (fs.existsSync(standaloneEnv)) {
-  let envContent = fs.readFileSync(standaloneEnv, 'utf-8');
-  envContent = envContent.replace(/^DATABASE_URL=.*$/gm, '# DATABASE_URL gestionado dinámicamente por Electron');
-  fs.writeFileSync(standaloneEnv, envContent);
-  console.log('[standalone] ✓ DATABASE_URL sanitizado en .next/standalone/.env');
+  const raw = fs.readFileSync(standaloneEnv, 'utf-8');
+  const tmdbMatch = raw.match(/^TMDB_API_KEY=(.+)$/m);
+  const sanitizedLines = [
+    '# Archivo .env sanitizado para el paquete de escritorio Critiq',
+    '# DATABASE_URL es gestionado dinámicamente por Electron en la carpeta de usuario.',
+  ];
+  if (tmdbMatch && tmdbMatch[1] && !tmdbMatch[1].includes('tu_api_key')) {
+    sanitizedLines.push(`TMDB_API_KEY=${tmdbMatch[1].trim()}`);
+  }
+  fs.writeFileSync(standaloneEnv, sanitizedLines.join('\n') + '\n');
+  console.log('[standalone] ✓ .next/standalone/.env sanitizado (solo TMDB_API_KEY conservada)');
 }
 
 console.log('[standalone] Preparación completada.');

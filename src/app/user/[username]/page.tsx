@@ -1,6 +1,6 @@
 import { notFound } from "next/navigation";
 import { getUserByUsername, getUserStats, getUserFavorites } from "@/app/actions/users";
-import { User as UserIcon, Star, Gamepad2, Tv, Film, BookOpen, Music } from "lucide-react";
+import { User as UserIcon, Star, Gamepad2, Tv, Film, BookOpen } from "lucide-react";
 import Link from "next/link";
 import { prisma } from "@/lib/prisma";
 import { checkFriendship } from "@/app/actions/social";
@@ -19,7 +19,7 @@ export default async function UserProfilePage({ params }: { params: Promise<{ us
   const isOwnProfile = loggedUserId === user.id;
   
   let isFriend = false;
-  let loggedUsername = loggedUser?.username || "";
+  const loggedUsername = loggedUser?.username || "";
   if (loggedUserId) {
     isFriend = await checkFriendship(loggedUserId, user.username as string);
   }

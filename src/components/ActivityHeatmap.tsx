@@ -1,5 +1,5 @@
 import React from 'react';
-import { format, subDays, startOfDay, isSameDay } from 'date-fns';
+import { format, subDays, startOfDay } from 'date-fns';
 import { es } from 'date-fns/locale';
 
 export function ActivityHeatmap({ activityData }: { activityData: { date: string, count: number }[] }) {

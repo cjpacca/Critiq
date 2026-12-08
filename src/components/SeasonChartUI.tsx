@@ -8,6 +8,14 @@ import { LineChart, Line, BarChart, Bar, Cell, XAxis, YAxis, CartesianGrid, Tool
 import { Loader2, Check, Save } from "lucide-react";
 import { getColorForScore } from "@/lib/colors";
 
+function SeasonCustomDot(props: { cx?: number; cy?: number; payload?: { score: number } }) {
+  const { cx, cy, payload } = props;
+  if (cx == null || cy == null || !payload) return null;
+  return (
+    <circle cx={cx} cy={cy} r={4} fill={getColorForScore(payload.score)} stroke="#000" strokeWidth={2} />
+  );
+}
+
 export function SeasonChartUI({ tmdbId, seasons, pastRatings }: { tmdbId: string, seasons: any[], pastRatings: any[] }) {
   const validSeasons = seasons.filter(s => s.season_number > 0);
   const [activeSeason, setActiveSeason] = useState(validSeasons[0]?.season_number || 1);
@@ -108,16 +116,6 @@ export function SeasonChartUI({ tmdbId, seasons, pastRatings }: { tmdbId: string
     return deltas;
   }, [ratings]);
 
-
-
-  const CustomDot = (props: any) => {
-    const { cx, cy, payload } = props;
-    if (cx == null || cy == null) return null;
-    return (
-      <circle cx={cx} cy={cy} r={4} fill={getColorForScore(payload.score)} stroke="#000" strokeWidth={2} />
-    );
-  };
-
   // Calcular max episodes para la tabla
   const maxEpisodes = Math.max(...validSeasons.map(s => s.episode_count || 0), 1);
   const rows = Array.from({ length: maxEpisodes }, (_, i) => i + 1);
@@ -209,7 +207,7 @@ export function SeasonChartUI({ tmdbId, seasons, pastRatings }: { tmdbId: string
                     dataKey="score" 
                     stroke="url(#scoreGradient)" 
                     strokeWidth={4} 
-                    dot={<CustomDot />}
+                    dot={<SeasonCustomDot />}
                     activeDot={{ r: 7, stroke: '#fff', strokeWidth: 2, fill: '#000' }} 
                   />
                 </LineChart>

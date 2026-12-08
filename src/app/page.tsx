@@ -1,9 +1,11 @@
 import Link from "next/link";
 import { prisma } from "@/lib/prisma";
-import { Film, Tv, Gamepad2, Music, BookOpen, Star } from "lucide-react";
+import { Film, Tv, Gamepad2, Music, BookOpen, Star, Search, Sparkles, Swords, Bookmark, Dna } from "lucide-react";
 import { VitrinaDorada } from "@/components/VitrinaDorada";
 import { GalaxiaChart } from "@/components/GalaxiaChart";
 import { ActivityHeatmap } from "@/components/ActivityHeatmap";
+import { CurrentlyConsumingWidget } from "@/components/daily/CurrentlyConsumingWidget";
+import { getActiveTrackers } from "@/app/actions/dailyConsumption";
 
 export const revalidate = 0; // Datos frescos siempre
 
@@ -11,8 +13,8 @@ export default async function Home() {
     const [
     seriesCount, moviesCount, musicCount, bookCount, gameCount,
     topMovies, topSeries, topMusic, topBooks, topGames,
-    gameStats, bookStats, seriesStats, movieStats, musicStats,
-    mDates, sDates, gDates, bDates, muDates, epDates, trDates
+    gameStats, bookStats, seriesStats, movieStats,
+    mDates, sDates, gDates, bDates, muDates, epDates, trDates, diaryDates, activeTrackers
   ] = await Promise.all([
     prisma.seriesRating.count(),
     prisma.movieRating.count(),
@@ -30,14 +32,15 @@ export default async function Home() {
     prisma.bookRating.aggregate({ _sum: { totalPages: true }, _avg: { totalScore: true } }),
     prisma.seriesRating.aggregate({ _sum: { bingeDays: true }, _avg: { totalScore: true } }),
     prisma.movieRating.aggregate({ _avg: { totalScore: true } }),
-    prisma.musicRating.aggregate({ _avg: { totalScore: true } }),
     prisma.movieRating.findMany({ select: { createdAt: true } }),
     prisma.seriesRating.findMany({ select: { createdAt: true } }),
     prisma.gameRating.findMany({ select: { createdAt: true } }),
     prisma.bookRating.findMany({ select: { createdAt: true } }),
     prisma.musicRating.findMany({ select: { createdAt: true } }),
     prisma.episodeRating.findMany({ select: { createdAt: true } }),
-    prisma.albumTrackRating.findMany({ select: { createdAt: true } })
+    prisma.albumTrackRating.findMany({ select: { createdAt: true } }),
+    prisma.diaryEntry.findMany({ select: { entryDate: true } }),
+    getActiveTrackers(),
   ]);
 
 
@@ -57,7 +60,16 @@ export default async function Home() {
     ...allMusicRatings.map(r => ({ id: r.musicId, type: 'music', title: r.music.title, score: r.totalScore, date: r.createdAt.getTime(), poster: r.music.posterUrl || "" })),
   ];
 
-  const allDates = [...mDates, ...sDates, ...gDates, ...bDates, ...muDates, ...epDates, ...trDates];
+  const allDates = [
+    ...mDates,
+    ...sDates,
+    ...gDates,
+    ...bDates,
+    ...muDates,
+    ...epDates,
+    ...trDates,
+    ...diaryDates.map((d) => ({ createdAt: d.entryDate })),
+  ];
   const activityData = allDates.map(d => ({ date: d.createdAt.toISOString(), count: 1 }));
 
 
@@ -84,15 +96,53 @@ export default async function Home() {
       {/* Hero Header */}
       <section className="relative rounded-3xl p-10 overflow-hidden group border border-purple-500/25 bg-gradient-to-br from-cyan-950/30 via-purple-950/25 to-slate-950/80 shadow-2xl">
         <div className="absolute inset-0 bg-gradient-to-br from-purple-500/15 via-cyan-500/5 to-blue-500/15 opacity-60 group-hover:opacity-100 transition-opacity duration-700" />
-        <div className="relative z-10">
-          <h1 className="text-4xl lg:text-5xl font-black text-transparent bg-clip-text bg-gradient-to-r from-cyan-200 via-white to-purple-300 mb-4 tracking-tight">
-            Tu Universo Digital
-          </h1>
-          <p className="text-lg text-slate-300/90 max-w-2xl leading-relaxed">
-            Explora, valora y cataloga todas las experiencias de entretenimiento que consumes. El ranking definitivo creado 100% por ti.
-          </p>
+        <div className="relative z-10 space-y-5">
+          <div>
+            <h1 className="text-4xl lg:text-5xl font-black text-transparent bg-clip-text bg-gradient-to-r from-cyan-200 via-white to-purple-300 mb-3 tracking-tight">
+              Tu Universo Digital
+            </h1>
+            <p className="text-base lg:text-lg text-slate-300/90 max-w-2xl leading-relaxed">
+              Explora, valora y cataloga todas las experiencias de cultura y entretenimiento que consumes. El ecosistema definitivo creado 100% por ti.
+            </p>
+          </div>
+
+          <div className="flex flex-wrap gap-2.5">
+            <Link
+              href="/search"
+              className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-gradient-to-r from-cyan-500 to-purple-600 hover:brightness-110 text-white text-xs font-black shadow-lg"
+            >
+              <Search size={14} /> Buscar & Valorar
+            </Link>
+            <Link
+              href="/wrapped"
+              className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-pink-500/20 hover:bg-pink-500/30 border border-pink-400/40 text-pink-200 text-xs font-bold transition-colors"
+            >
+              <Sparkles size={14} /> Critiq Wrapped
+            </Link>
+            <Link
+              href="/arena"
+              className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-rose-500/20 hover:bg-rose-500/30 border border-rose-400/40 text-rose-200 text-xs font-bold transition-colors"
+            >
+              <Swords size={14} /> Arena & Torneos
+            </Link>
+            <Link
+              href="/watchlist"
+              className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/40 text-amber-200 text-xs font-bold transition-colors"
+            >
+              <Bookmark size={14} /> Watchlist & Oráculo
+            </Link>
+            <Link
+              href="/analytics"
+              className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-cyan-500/15 hover:bg-cyan-500/25 border border-cyan-400/35 text-cyan-200 text-xs font-bold transition-colors"
+            >
+              <Dna size={14} /> ADN Crítico
+            </Link>
+          </div>
         </div>
       </section>
+
+      {/* Consumo Diario: Actualmente Consumiendo */}
+      <CurrentlyConsumingWidget initialTrackers={activeTrackers} />
 
       
       {/* Panel de Estadísticas Globales (Fase 8) */}

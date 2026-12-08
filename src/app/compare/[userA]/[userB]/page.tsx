@@ -1,7 +1,7 @@
 import { notFound } from "next/navigation";
 import { getUserByUsername } from "@/app/actions/users";
 import { prisma } from "@/lib/prisma";
-import { Star, Swords, CheckCircle2 } from "lucide-react";
+import { Swords, CheckCircle2 } from "lucide-react";
 import Link from "next/link";
 
 export const revalidate = 0;
@@ -112,7 +112,8 @@ export default async function ComparePage({ params }: { params: Promise<{ userA:
             {overlaps.map((item, idx) => (
               <Link key={idx} href={`/rate/${item.type}/${item.id}`} className="group flex items-center gap-4 bg-white/5 border border-white/10 hover:bg-white/10 transition-colors p-4 rounded-2xl">
                 {item.poster ? (
-                  <img src={item.poster} className="w-16 h-24 object-cover rounded-lg" />
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img src={item.poster} alt={item.title} className="w-16 h-24 object-cover rounded-lg" />
                 ) : (
                   <div className="w-16 h-24 bg-black/50 rounded-lg flex items-center justify-center border border-white/5" />
                 )}

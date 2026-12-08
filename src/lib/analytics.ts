@@ -244,7 +244,6 @@ export function computeBellCurveAnalysis(
   const effectiveStd = Math.max(stdDev, binSize * 0.6);
   const bins: BellCurveBin[] = counts.map((count, i) => {
     const low = i * binSize;
-    const high = (i + 1) * binSize;
     const midpoint = low + binSize / 2;
     const pdf =
       (1 / (effectiveStd * Math.sqrt(2 * Math.PI))) *

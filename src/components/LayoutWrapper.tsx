@@ -3,8 +3,18 @@ import { useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
 import { Sidebar } from "./Sidebar";
+import type { CustomModuleDTO } from "@/lib/customModules";
+import type { ClassicMediaConfigDTO } from "@/lib/classicMediaDefaults";
 
-export function LayoutWrapper({ children }: { children: React.ReactNode }) {
+export function LayoutWrapper({
+  children,
+  customModules = [],
+  classicConfigs = [],
+}: {
+  children: React.ReactNode;
+  customModules?: CustomModuleDTO[];
+  classicConfigs?: ClassicMediaConfigDTO[];
+}) {
   const [isCollapsed, setIsCollapsed] = useState(false);
   const pathname = usePathname();
   const router = useRouter();
@@ -21,7 +31,12 @@ export function LayoutWrapper({ children }: { children: React.ReactNode }) {
   
   return (
     <div className="flex min-h-screen text-slate-100 selection:bg-purple-500/30">
-      <Sidebar isCollapsed={isCollapsed} setIsCollapsed={setIsCollapsed} />
+      <Sidebar
+        isCollapsed={isCollapsed}
+        setIsCollapsed={setIsCollapsed}
+        customModules={customModules}
+        classicConfigs={classicConfigs}
+      />
       <main className={`flex-1 transition-all duration-300 p-8 min-h-screen ${isCollapsed ? 'ml-20' : 'ml-64'}`}>
         <div className="max-w-7xl mx-auto">
           {showBackButton && (
